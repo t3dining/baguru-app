@@ -4,13 +4,15 @@
  *
  *  ・会員だけ。鍵は bg.memberAuth（stamp-api.js の memberReady）。受け口には member・key で送る（スタンプと同じ）
  *  ・お客さま1人につき、お店とのやりとりは1本。字だけ（CHAT.max 字まで）。送るときは受付の印（rid）を付ける（送り直しても1件）
- *  ・チャットの画面を開いているあいだは CHAT.every ごとに読む（seen を付けて、お店の返事を読んだことにする）。
- *    ほかの画面では、開いたとき・戻ったときに CHAT.gap に1回まで、お店からの新しい返事を確かめて、マイページのボタンとホームに印を出す
+ *  ・チャットの画面を開いているあいだは CHAT.every ごとに読む。やりとりを出したら chatSeen（いちばん新しい id）で「お客さまが読んだ」にする
+ *    （受け口は、読むだけ（chatList）では読んだことにしない）。ほかの画面では、開いたとき・戻ったときに CHAT.gap に1回まで、
+ *    お店からの新しい返事を確かめて、マイページのボタンとホームに印を出す
+ *  ・id は「ミリ秒-4字」、at はミリ秒（受け口の版 2026-11-30d。決めごとの4節）
  *  ・返事の知らせ（ko-dai さんの「通知＋メールで作る」）：はじめて送れたあとに「通知を受け取る」を出す。押したその場で許可を聞き、
  *    許せば受け口（pushKey の公開の鍵）で登録する（chatPushSub）。許可しない人・通知が使えない端末の人には、受け口がメールで知らせる
  *  ・push を受けて通知を出すのは sw.js。押したら #chat を開く（開いている画面があれば、そこへ { type: 'baguru-app', kind: 'open', hash } を送る）
  *  ・★CHAT.online が false のあいだは何も出さない・何も呼ばない（受け口に無い action を呼ぶと、合言葉の失敗に数えられる）
- *  ・★受け口の口の名前と形は、決めごとの4節の案。予約ボードのセッションが決めたら、ここを合わせる
+ *  ・受け口の口の名前と形は、決めごとの4節（予約ボードのセッションが決めた。受け口の版 2026-11-30d から）
  * ===================================================================== */
 
 const CHAT_ON = (!!CHAT.online || LOCAL_TEST) && !window.ORDER_ONLY;
@@ -21,6 +23,8 @@ const CHAT_MSG = {
   busy: '続けて送れる数をこえました。少し時間を置いて、もう一度お試しください',
   not_ready: 'チャットはただいま準備中です。お急ぎのときは、お電話でどうぞ',
   unknown_action: 'チャットはただいま準備中です。お急ぎのときは、お電話でどうぞ',
+  bad_endpoint: '通知を設定できませんでした。お店からの返事は、メールでお知らせします',
+  not_supported: '通知を設定できませんでした。お店からの返事は、メールでお知らせします',
 };
 const chatMessage = e => CHAT_MSG[e.code] || ORDER_MSG[e.code] || ORDER_MSG.no_answer;
 
@@ -28,23 +32,28 @@ const chatMessage = e => CHAT_MSG[e.code] || ORDER_MSG[e.code] || ORDER_MSG.no_a
 let chatState = (() => { const c = DB.get('chat', null); return c && Array.isArray(c.messages) ? c : { messages: [], unread: 0 }; })();
 let chatAt = 0, chatRid = '', chatBusy = false;
 
+/** at（受け口はミリ秒の数。端末の写しの古い形の字にも合わせる）を日時に */
+const chatTime = at => new Date(typeof at === 'number' || /^\d+$/.test(String(at)) ? Number(at) : at);
 const chatReady = () => CHAT_ON && !PREVIEW && !!ME.registeredAt && !!memberAuth();
 /** 会員の鍵を付けて受け口に送る。鍵が合わないときは、スタンプと同じく会員をやり直す */
 const chatPost = (action, extra = {}) => memberReady()
   .then(a => orderPost({ action, member: a.no, key: a.key, ...extra }))
   .catch(e => { if (e.code === 'bad_member') memberLost(); throw e; });
 
-/** 受け口から読んで、写しに足す。変わったら true。seen … チャットの画面を開いている（お店の返事を読んだことにする） */
+/** 受け口から読んで、写しに足す。変わったら true。seen … チャットの画面を開いている（出したやりとりを読んだことにする：chatSeen） */
 async function chatSync(seen = false) {
   const last = chatState.messages.length ? chatState.messages[chatState.messages.length - 1].id : '';
-  const r = await chatPost('chatList', { ...(last ? { since: last } : {}), ...(seen ? { seen: true } : {}) });
+  const r = await chatPost('chatList', last ? { since: last } : {});
   const add = (r.messages || []).filter(m => m && m.id && typeof m.text === 'string' && !chatState.messages.some(x => x.id === m.id));
-  const unread = seen ? 0 : Math.max(0, Number(r.unread) || 0);
+  let unread = Math.max(0, Number(r.unread) || 0);
+  const messages = [...chatState.messages, ...add].sort((a, b) => chatTime(a.at) - chatTime(b.at)).slice(-300);
+  // チャットの画面で出したら、いちばん新しいところまで読んだことにする（同じ id は2度送らない）
+  const top = messages.length ? messages[messages.length - 1].id : '';
+  if (seen && top && (unread > 0 || DB.get('chatSeenId', '') !== top) && !String(top).startsWith('local-')) {
+    await chatPost('chatSeen', { id: top }).then(() => { DB.set('chatSeenId', top); unread = 0; }).catch(() => {});
+  }
   const changed = add.length > 0 || unread !== chatState.unread;
-  chatState = {
-    messages: [...chatState.messages, ...add].sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(-300),
-    unread,
-  };
+  chatState = { messages, unread };
   DB.set('chat', chatState);
   return changed;
 }
@@ -75,7 +84,7 @@ const chatCard = () => (CHAT_ON && ME.registeredAt
   ? `<a class="link-card chat-card${chatState.unread ? ' is-new' : ''}" href="#chat">${ICON.chat}<span><b>お店とチャット${chatState.unread ? `<em>新しい返事 ${chatState.unread}件</em>` : ''}</b><small>ご質問・ご相談を、メッセージで送れます。返事は営業時間内にお店からいたします</small></span><i class="req-go" aria-hidden="true">›</i></a>`
   : '');
 
-const chatDay = at => { const d = new Date(at); return isNaN(d) ? '' : `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`; };
+const chatDay = at => { const d = chatTime(at); return isNaN(d) ? '' : `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`; };
 // やりとりの字には data-raw を付ける（書いた字のまま見せる。content.js の置きかえ・文節の区切りを入れない）
 function chatLogHtml() {
   const list = chatState.messages;
@@ -84,7 +93,7 @@ function chatLogHtml() {
   }
   let day = '';
   return list.map(m => {
-    const d = new Date(m.at), dk = chatDay(m.at), mine = m.from !== 'shop';
+    const d = chatTime(m.at), dk = chatDay(m.at), mine = m.from !== 'shop';
     const sep = dk && dk !== day ? `<p class="chat-day"><span>${esc(dk)}</span></p>` : '';
     day = dk || day;
     return `${sep}<div class="chat-msg ${mine ? 'is-mine' : 'is-shop'}">
@@ -157,7 +166,7 @@ async function chatSend(btn) {
     const r = await chatPost('chatSend', { text, rid: chatRid, via: 'アプリ' });
     chatRid = '';
     el.value = '';
-    const m = r.message && r.message.id ? r.message : { id: `local-${Date.now()}`, at: new Date().toISOString(), from: 'guest', text };
+    const m = r.message && r.message.id ? r.message : { id: `local-${Date.now()}`, at: Date.now(), from: 'guest', text };   // 送り直しの答え（again）も同じ message
     if (!chatState.messages.some(x => x.id === m.id)) chatState.messages.push(m);
     DB.set('chat', chatState);
     chatDrawLog();
