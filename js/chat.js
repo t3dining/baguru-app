@@ -104,9 +104,14 @@ function chatLogHtml() {
   }).join('');
 }
 
-/* 通知（push）。iPhone はホーム画面に入れたアプリだけ（公式アプリはホーム画面に入れてもらう形）。許可は、ボタンを押したその場で聞く */
+/* 通知（push）。iPhone はホーム画面に入れたアプリだけ（公式アプリはホーム画面に入れてもらう形）。許可は、ボタンを押したその場で聞く。
+ *  ★ほかの画面の中（枠・iframe。バグる Owner・Staff の app.html の中など）では、iPhone は許可を聞けずにすぐ断る（denied）ので、
+ *    「通知を受け取る」を出さずに、ホーム画面の公式アプリから開くよう案内する（2026-11-30 予約ボードのセッションから。ko-dai さんの iPhone で
+ *    Owner の中から押して「許可されませんでした」と出た。お客さまが断ったように見えるため） */
 const PUSH_OK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const IN_FRAME = window.top !== window;
 function chatPushState() {
+  if (IN_FRAME) return 'frame';
   if (!PUSH_OK) return 'none';
   if (Notification.permission === 'denied') return 'denied';
   return Notification.permission === 'granted' && DB.get('chatPush', null) ? 'on' : 'off';
@@ -117,6 +122,7 @@ function chatPushHtml(all = false) {
   const st = chatPushState();
   if (st === 'on') return `<p class="hint chat-push-on">${ICON.check}お店から返事が来たら、通知でお知らせします${all ? '<button class="mini" data-act="chatPushOff">止める</button>' : ''}</p>`;
   if (st === 'off') return `<div class="chat-push"><p><b>お店から返事が来たら、通知でお知らせします</b><small>通知を受け取らないときは、ご登録のメールアドレスにお知らせします</small></p><button class="btn btn-sub" data-act="chatPushOn">通知を受け取る</button></div>`;
+  if (st === 'frame') return '<p class="hint">通知は、ホーム画面に追加した公式アプリのアイコンから開くと受け取れます。ここから開いたときは、お店からの返事をご登録のメールアドレスにお知らせします。</p>';
   if (st === 'denied') return '<p class="hint">通知が止められているので、お店からの返事は、ご登録のメールアドレスにお知らせします（通知は、端末の設定から許可できます）。</p>';
   return '<p class="hint">この端末では通知を使えないので、お店からの返事は、ご登録のメールアドレスにお知らせします。</p>';
 }
@@ -185,7 +191,7 @@ const sameKey = (buf, bytes) => { if (!buf) return false; const a = new Uint8Arr
 
 /** 「通知を受け取る」。★許可は、押したその場（await の前）で聞く（iPhone の決まり） */
 async function chatPushOn(btn) {
-  if (!PUSH_OK) return;
+  if (!PUSH_OK || IN_FRAME) return chatPushRedraw();
   btn.disabled = true;
   const asked = Promise.resolve(Notification.requestPermission());   // 古い Safari は Promise を返さないことがある
   try {
