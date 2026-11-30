@@ -161,6 +161,7 @@ function drawCart() {
     FX.count($('b', bar), cartShown, total, 450, yen);   // 合計は、増えるところを見せる
   }
   cartShown = total;
+  chatFabDraw();   // 右下のチャットの丸いボタン（カートの帯が出ているときは、その上に。js/chat.js）
 }
 
 /** カートの1行が、売り切れ・出さないもの（バグるマネージで止めたもの）か。商品か、選んだものの1つでも売り切れなら true */
@@ -228,7 +229,8 @@ function viewHome() {
       </div>
       <a class="link-card req-card" href="#request">${ICON.truck}<span><b>配達・大量注文の申請</b><small>配達は${TAKEOUT.deliveryFreeMin}食以上で無料（原則${TAKEOUT.deliveryKm}km圏内）・${TAKEOUT.deliveryFreeMin}食未満は要相談。大量注文は${TAKEOUT.bulkMin}食以上。お店が確認してから確定します</small></span><i class="req-go" aria-hidden="true">›</i></a>   <!-- 目立つ形（.req-card。2026-11-06 ko-dai さんの指示「もう少し目立たせて」→ 2026-11-07「お店に電話するの上に」） -->
       ${callBtn()}
-      ${chatCard()}
+      ${chatBtn()}
+      ${surveyBanner()}
       <a class="link-card" href="#reserve">${ICON.cal}<span><b>ネット予約（席のご予約）</b><small>空いている日と時間を選んで、リクエストを送れます。お店が確かめて、確定をメールとアプリでお知らせします</small></span></a>
       <a class="link-card" href="#shop">${ICON.pin}<span><b>お店の情報</b><small>住所・アクセス・営業時間・営業日カレンダー・駐車場・お支払い</small></span></a>
       ${recruitCard()}
@@ -237,7 +239,6 @@ function viewHome() {
       <ul class="news">${NEWS.map((n, i) => `
         <li data-news="${i}"><time>${n.date.slice(5).replace('-', '/')}</time><b class="fit-1" data-nf="title">${esc(n.title)}</b><p data-nf="body">${esc(n.body)}</p></li>`).join('')}
       </ul>
-      ${surveyCard()}
       <a class="link-card" href="${SHOP.instagram}" target="_blank" rel="noopener">${ICON.insta}<span><b>最新情報は Instagram で</b><small>@baguru.hamburg</small></span></a>
       <footer class="home-foot">
         <img src="img/logo.png" alt="">
@@ -542,7 +543,8 @@ function openItem(id) {
 
 const ALLERGY_ALL = [...ALLERGY.major, ...ALLERGY.others];
 const allergyKnown = item => !!ALLERGY.checked && Array.isArray(ALLERGY.items[item.id]);
-const allergyAsk = () => `<p class="allergy-ask">${ICON.phone}<span>アレルギーについては、ご注文の前にお電話でお問い合わせください。<a href="tel:${SHOP.tel.replace(/-/g, '')}">${esc(SHOP.tel)}</a></span></p>`;
+// チャットが使えるときは「お電話かチャットで」にして、チャットの入口を添える（2026-11-30 ko-dai さんの「チャットで問い合わせができることを目立つように」。js/chat.js の chatAsk）
+const allergyAsk = () => `<p class="allergy-ask">${ICON.phone}<span>アレルギーについては、ご注文の前にお電話${chatShown() ? 'かチャット' : ''}でお問い合わせください。<a href="tel:${SHOP.tel.replace(/-/g, '')}">${esc(SHOP.tel)}</a>${chatAsk()}</span></p>`;
 
 /** その商品に入っているもの（sel があれば、選んだソース・トッピングなどの分も足す）。並びは ALLERGY の順。
  *  unknown … 選んだもののうち、お店がまだ確かめていないもの（その分は「お問い合わせください」と出す） */
@@ -572,7 +574,7 @@ function allergyHtml(item, sel) {
   return `<div class="allergy">
       <b>アレルギー（${ALLERGY_ALL.length}品目のうち）</b>
       <div class="al-list">${unknown.length && !list.length ? '' : allergyTags(list)}</div>
-      ${unknown.length ? `<p class="al-ask">選んだ「${esc(unknown.join('」「'))}」の分は、お電話でお問い合わせください（<a href="tel:${SHOP.tel.replace(/-/g, '')}">${esc(SHOP.tel)}</a>）。</p>` : ''}
+      ${unknown.length ? `<p class="al-ask">選んだ「${esc(unknown.join('」「'))}」の分は、お電話${chatShown() ? 'かチャット' : ''}でお問い合わせください（<a href="tel:${SHOP.tel.replace(/-/g, '')}">${esc(SHOP.tel)}</a>）。${chatAsk()}</p>` : ''}
       <small>${ALLERGY.note ? esc(ALLERGY.note) + '　' : ''}${ALLERGY.checked.replace(/-/g, '/')} 時点。太字は表示が義務の${ALLERGY.major.length}品目です。${unknown.length ? '' : '選んだソースやトッピングの分も入っています。'}</small>
     </div>`;
 }
@@ -1434,6 +1436,7 @@ function viewShop() {
       <div class="shop-name"><img src="img/logo.png" alt=""><div><small>${esc(SHOP.catch)}</small><b>${esc(SHOP.name)}</b></div></div>
       ${stateHtml(shopState())}
       ${callBtn()}
+      ${chatBtn()}
       <ul class="rows">
         ${row(ICON.pin, '住所', esc(SHOP.address), `<a class="mini" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">地図</a>`)}
         ${row(ICON.map, 'アクセス', esc(SHOP.access))}
@@ -1560,6 +1563,14 @@ async function sendRecruit(btn) {
  *  ・via: 'アプリ' … アプリから来た印（受け口はまだ見ていない。採用の応募と同じ）
  *  ・★「Googleの口コミを書く」は、送ったあと、満足度にかかわらず全員に同じように出す（よい答えの人だけに出すのは Google の決まりで禁止） */
 const surveyCard = () => `<a class="link-card survey-card" href="#survey">${ICON.chat}<span><b>アンケート<em>2〜3分</em></b><small>ご感想をお聞かせください。お名前を入れずに答えられます。いただいた声は、スタッフ全員で読ませていただきます</small></span></a>`;
+/* ホームの目立つ帯（2026-11-30 ko-dai さんの指示「アンケートをもう少し目立つ形で配置してください」）。
+ *  前はお知らせの下の小さなカードだった。ホームの上のほう（お店に電話する・お店とチャットの下）に、濃い色の帯で出す。
+ *  文はホームページの「ご感想をお聞かせください」の帯（index.html の #voice）と同じ。お店の情報のタブは、今までどおりのカード（surveyCard） */
+const surveyBanner = () => `<a class="voice-card" href="#survey">
+        <span class="voice-ic">${ICON.chat}</span>
+        <span class="voice-tx"><small>VOICE</small><b>ご感想をお聞かせください</b><span>アンケートは2〜3分。お名前を入れずに答えられます。いただいた声は、スタッフ全員で読ませていただきます。</span></span>
+        <span class="voice-go">アンケートに答える<i aria-hidden="true">›</i></span>
+      </a>`;
 let surveyRid = '';
 function viewSurvey() {
   const Q = SURVEY, opt = '<em class="opt">任意</em>', need = '<em class="req">必須</em>';

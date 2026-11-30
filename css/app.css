@@ -1484,6 +1484,20 @@ body.joining .tabs, body.joining #cartBtn, body.joining #meBtn, body.joining .ca
 .sv-five .r-chip span { display: flex; width: 100%; min-width: 0; padding: 7px 2px; font: 600 16px/1.2 "Oswald", sans-serif; }
 .survey .r-chip input:focus-visible + span { outline: 3px solid var(--flame); outline-offset: 1px; }
 .sv-done .btn { margin-top: 12px; }
+/* ホームの「ご感想をお聞かせください」の帯（app.js の surveyBanner。2026-11-30 ko-dai さんの「もう少し目立つ形で」） */
+.voice-card { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; margin: 12px 0; padding: 16px; border-radius: var(--r);
+  background: radial-gradient(120% 140% at 100% 0%, rgba(231, 121, 47, .28), transparent 55%), linear-gradient(160deg, var(--coal-3, #3a2f29), var(--coal) 70%);
+  color: #fff; box-shadow: 0 8px 20px rgba(31, 24, 20, .22), inset 0 0 0 1px rgba(184, 145, 75, .55); overflow: hidden; }
+.voice-ic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: rgba(231, 121, 47, .18); box-shadow: inset 0 0 0 1px rgba(231, 121, 47, .45); }
+.voice-ic svg { width: 28px; height: 28px; color: var(--flame); }
+.voice-tx { display: flex; flex-direction: column; min-width: 0; }
+.voice-tx small { font: 600 11.5px "Oswald", sans-serif; letter-spacing: .16em; color: var(--flame); }
+.voice-tx b { font-size: 18px; font-weight: 900; line-height: 1.35; }
+.voice-tx span { margin-top: 4px; font-size: 12.5px; line-height: 1.6; color: rgba(255, 255, 255, .82); }
+.voice-go { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; border-radius: 999px;
+  background: linear-gradient(180deg, #f08a3e, var(--flame)); color: #1f1814; font-weight: 800; font-size: 15px; box-shadow: 0 4px 12px rgba(231, 121, 47, .35); }
+.voice-go i { font-style: normal; font-size: 20px; line-height: 1; }
+.voice-card:active .voice-go { transform: scale(.98); }
 /* 知ったきっかけ・年代／お名前・メール：スマホは1列（2列だと見出しと入れる例が切れる）、広い画面は2列 */
 @media (min-width: 560px) {
   .sv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; align-items: end; }
@@ -1548,3 +1562,35 @@ span.chat-ava { visibility: hidden; }
 @keyframes chat-blink { 50% { opacity: .35; } }
 .chat-fail { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 11px; color: #c0392b; }
 .chat-fail .mini { font-size: 11.5px; padding: 2px 10px; }
+
+/* ---- チャットの入口を目立たせる（2026-11-30 ko-dai さんの指示「チャットで問い合わせができるということをも少し目立つように」。js/chat.js の chatBtn・chatFab・chatAsk） ---- */
+.chat-cta { position: relative; display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 12px 14px; border-radius: 18px;
+  background: linear-gradient(180deg, #63c94f, var(--chat-go) 70%, #3f9a2f); color: #fff; box-shadow: 0 6px 16px rgba(63, 154, 47, .32), inset 0 1px 0 rgba(255, 255, 255, .25); }
+.chat-cta:active { filter: brightness(.95); }
+.chat-cta-ic { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: rgba(255, 255, 255, .2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
+.chat-cta-ic svg { width: 24px; height: 24px; color: #fff; }
+.chat-cta-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.chat-cta-tx b { font-size: 16.5px; font-weight: 800; letter-spacing: .02em; }
+.chat-cta-tx small { margin-top: 1px; font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, .92); }
+.chat-cta-go { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #fff; color: var(--chat-go); font-style: normal; font-size: 20px; font-weight: 700; line-height: 1; }
+.chat-cta-new { flex: none; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 999px; background: var(--red); color: #fff; font-style: normal; font-size: 13px; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 2px #fff; }
+.chat-ask { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: var(--chat-go); color: #fff !important; font-size: 12px; font-weight: 700; vertical-align: 1px; }
+.chat-ask svg { width: 14px !important; height: 14px !important; color: #fff !important; }
+/* 右下の丸いボタン（アプリの幅の右下。メニューで「カートを見る」の帯があるときは、その上） */
+.chat-fab { position: fixed; z-index: 28; right: max(14px, calc(50% - 240px + 14px)); bottom: calc(var(--tabh) + var(--safe-b) + 14px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; width: 60px; height: 60px; border-radius: 50%;
+  background: linear-gradient(180deg, #63c94f, var(--chat-go) 70%, #3f9a2f); color: #fff; box-shadow: 0 6px 16px rgba(31, 24, 20, .28), 0 0 0 3px #fff;
+  transition: bottom .25s var(--spring, ease); }
+.chat-fab[hidden] { display: none; }
+.chat-fab svg { width: 26px; height: 26px; }
+.chat-fab span { font-size: 9.5px; font-weight: 800; line-height: 1; margin-top: 1px; }
+.chat-fab.is-up { bottom: calc(var(--tabh) + var(--safe-b) + 10px + 54px + 12px); }
+.chat-fab-dot { position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px #fff; }
+.chat-fab-dot[hidden] { display: none; }
+body.has-fab .app { padding-bottom: calc(var(--tabh) + var(--safe-b) + 86px); }   /* いちばん下の中身が、丸いボタンに隠れないように */
+@media (orientation: portrait) and (min-width: 700px) { .chat-fab { right: max(14px, calc(50% - 360px + 14px)); } }
+@media (orientation: landscape) and (min-width: 900px) {
+  .chat-fab { right: max(24px, calc(50% - var(--appw) / 2 + 24px)); bottom: 24px; }
+  .chat-fab.is-up { bottom: calc(24px + 54px + 12px); }
+  body.has-fab .app { padding-bottom: 100px; }
+}

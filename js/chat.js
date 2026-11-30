@@ -96,6 +96,7 @@ function chatCheck(force = false) {
 /** マイページのボタンに、お店からの新しい返事の印 */
 function chatBadge() {
   $('#meBtn')?.classList.toggle('has-new', CHAT_ON && !!ME.registeredAt && chatState.unread > 0);
+  chatFabDraw();
 }
 
 /* ---------- 画面 ---------- */
@@ -290,6 +291,41 @@ function chatPushRedraw() {
   if ($('#mePushBox')) $('#mePushBox').innerHTML = chatPushHtml(true);
 }
 
+/* ---- 入口を目立たせる（2026-11-30 ko-dai さんの指示「チャットで問い合わせができるということをも少し目立つようにしてください」。予約ボードのセッションから） ----
+ *  ・ホームとお店の情報：「お店に電話する」のすぐ下に、緑の大きなボタン（chatBtn）。お店から新しい返事があれば赤い札
+ *  ・右下に丸いチャットのボタンを浮かべる（chatFab）：ホーム・メニュー・スタンプ・お店の情報だけ。入力の画面（注文・予約など）とチャット・カートでは出さない。
+ *    メニューで「カートを見る」の帯が出ているときは、その上に上げる。新しい返事があれば赤い点
+ *  ・アレルギーの案内（「お電話でお問い合わせください」）に、チャットの入口を添える（chatAsk）
+ *  ・★会員登録の前は、アプリの画面は登録の画面だけ（app.js の needJoin）なので、入口は会員だけに出す（今までどおり） */
+const chatShown = () => CHAT_ON && !!ME.registeredAt && !PREVIEW;
+const chatBtn = () => (chatShown() ? `<a class="chat-cta" href="#chat">
+        <span class="chat-cta-ic">${ICON.chat}</span>
+        <span class="chat-cta-tx"><b>チャットでお問い合わせ</b><small>${chatState.unread ? `お店から新しい返事が ${chatState.unread}件 あります` : 'ご予約・テイクアウト・アレルギーのことなど、気軽にどうぞ'}</small></span>
+        ${chatState.unread ? `<em class="chat-cta-new">${chatState.unread}</em>` : '<i class="chat-cta-go" aria-hidden="true">›</i>'}
+      </a>` : '');
+const chatAsk = () => (chatShown() ? `<a class="chat-ask" href="#chat">${ICON.chat}チャットで聞く</a>` : '');
+const FAB_ROUTES = ['home', 'menu', 'stamp', 'shop'];
+/** 右下の丸いボタン。画面を描くたび・カートの帯が変わるたび（app.js の drawCart）と、新しい返事の数が変わったとき（chatBadge）に合わせる */
+function chatFabDraw() {
+  let fab = $('#chatFab');
+  const show = chatShown() && !window.ORDER_ONLY && FAB_ROUTES.includes(routeName()) && !document.body.classList.contains('joining');
+  if (!fab) {
+    if (!show) return;
+    fab = document.createElement('a');
+    fab.id = 'chatFab';
+    fab.className = 'chat-fab';
+    fab.href = '#chat';
+    fab.setAttribute('aria-label', 'お店とチャット');
+    fab.innerHTML = `${ICON.chat}<span>チャット</span><i class="chat-fab-dot" hidden></i>`;
+    document.querySelector('.app')?.append(fab);
+  }
+  fab.hidden = !show;
+  document.body.classList.toggle('has-fab', show);
+  fab.classList.toggle('is-up', show && !$('#cartbar')?.hidden);
+  const dot = $('.chat-fab-dot', fab);
+  if (dot) dot.hidden = !(chatState.unread > 0);
+}
+
 /** マイページの「お店とのチャット」 */
 const chatMeHtml = () => (CHAT_ON && ME.registeredAt ? `<h2 class="sec">お店とのチャット</h2>
       ${chatCard()}
@@ -307,7 +343,10 @@ function chatStart() {
     setInterval(() => { if (routeName() === 'chat') chatPull(); }, CHAT.every);
   }
   document.addEventListener('visibilitychange', () => chatCheck(routeName() === 'chat'));
-  window.addEventListener('hashchange', () => { if (routeName() !== 'chat') chatCheck(); });   // チャットの画面は、開いたときに viewChat の after で読む
+  window.addEventListener('hashchange', () => {
+    if (routeName() !== 'chat') return chatCheck();   // チャットの画面は、開いたときに viewChat の after で読む
+    if (!sheet.hidden) closeSheet();   // アレルギーの一覧（下から出る紙）の「チャットで聞く」から来たとき、紙を閉じる
+  });
   document.addEventListener('input', e => { if (e.target.id === 'chat-text') chatInputFit(); });
   // sw.js から：push が届いた（kind: 'chat'）→ すぐ読む。通知を押した（kind: 'open'）→ チャットの画面へ
   navigator.serviceWorker?.addEventListener('message', e => {
