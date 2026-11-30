@@ -227,11 +227,17 @@ function viewHome() {
         <a class="quick-btn q-order" href="#menu">${ICON.bag}<b>テイクアウト注文</b><small>今から注文・時間指定</small></a>
         <a class="quick-btn q-stamp" href="#stamp">${ICON.card}<b>スタンプカード</b><small>${ME.registeredAt ? `<em>${stampOnCard(s.total)}</em> / ${STAMP.goal}${coupons ? `・特典${coupons}枚` : ''}` : '登録で1ポイント＋アイス'}</small></a>
       </div>
+      <!-- ネット予約（2026-11-30 ko-dai さんの指示「ホームのネット予約のタブも目立たせてください」）：前は「お店の情報」の上の白いカード。
+           テイクアウト注文・スタンプカードのすぐ下に、金色の大きなカードで出す。題と説明の文は前のまま（バグるマネージの「文」で直せる） -->
+      <a class="rsv-card" href="#reserve">
+        <span class="rsv-card-ic">${ICON.cal}</span>
+        <span class="rsv-card-tx"><b>ネット予約（席のご予約）</b><small>空いている日と時間を選んで、リクエストを送れます。お店が確かめて、確定をメールとアプリでお知らせします</small></span>
+        <span class="rsv-card-go">空き状況を見る<i aria-hidden="true">›</i></span>
+      </a>
       <a class="link-card req-card" href="#request">${ICON.truck}<span><b>配達・大量注文の申請</b><small>配達は${TAKEOUT.deliveryFreeMin}食以上で無料（原則${TAKEOUT.deliveryKm}km圏内）・${TAKEOUT.deliveryFreeMin}食未満は要相談。大量注文は${TAKEOUT.bulkMin}食以上。お店が確認してから確定します</small></span><i class="req-go" aria-hidden="true">›</i></a>   <!-- 目立つ形（.req-card。2026-11-06 ko-dai さんの指示「もう少し目立たせて」→ 2026-11-07「お店に電話するの上に」） -->
       ${callBtn()}
       ${chatBtn()}
       ${surveyBanner()}
-      <a class="link-card" href="#reserve">${ICON.cal}<span><b>ネット予約（席のご予約）</b><small>空いている日と時間を選んで、リクエストを送れます。お店が確かめて、確定をメールとアプリでお知らせします</small></span></a>
       <a class="link-card" href="#shop">${ICON.pin}<span><b>お店の情報</b><small>住所・アクセス・営業時間・営業日カレンダー・駐車場・お支払い</small></span></a>
       ${recruitCard()}
       ${installCard()}

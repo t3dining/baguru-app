@@ -1498,6 +1498,18 @@ body.joining .tabs, body.joining #cartBtn, body.joining #meBtn, body.joining .ca
   background: linear-gradient(180deg, #f08a3e, var(--flame)); color: #1f1814; font-weight: 800; font-size: 15px; box-shadow: 0 4px 12px rgba(231, 121, 47, .35); }
 .voice-go i { font-style: normal; font-size: 20px; line-height: 1; }
 .voice-card:active .voice-go { transform: scale(.98); }
+/* ホームのネット予約（app.js の viewHome の .rsv-card。2026-11-30 ko-dai さんの「ホームのネット予約も目立たせて」）：金色の大きなカード */
+.rsv-card { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; margin-top: 12px; padding: 16px; border-radius: var(--r);
+  background: radial-gradient(120% 140% at 100% 0%, rgba(255, 255, 255, .22), transparent 55%), linear-gradient(160deg, #cfa95f, var(--brass) 55%, #9c7838);
+  color: #fff; box-shadow: 0 8px 20px rgba(156, 120, 56, .32), inset 0 1px 0 rgba(255, 255, 255, .3); }
+.rsv-card-ic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: rgba(255, 255, 255, .22); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .4); }
+.rsv-card-ic svg { width: 28px; height: 28px; color: #fff; }
+.rsv-card-tx { display: flex; flex-direction: column; min-width: 0; }
+.rsv-card-tx b { font-size: 18px; font-weight: 900; line-height: 1.35; text-shadow: 0 1px 2px rgba(80, 55, 20, .3); }
+.rsv-card-tx small { margin-top: 3px; font-size: 12.5px; line-height: 1.6; color: rgba(255, 255, 255, .95); }
+.rsv-card-go { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; border-radius: 999px; background: #fff; color: #8a6a2e; font-weight: 800; font-size: 15px; box-shadow: 0 3px 10px rgba(80, 55, 20, .18); }
+.rsv-card-go i { font-style: normal; font-size: 20px; line-height: 1; }
+.rsv-card:active .rsv-card-go { transform: scale(.98); }
 /* 知ったきっかけ・年代／お名前・メール：スマホは1列（2列だと見出しと入れる例が切れる）、広い画面は2列 */
 @media (min-width: 560px) {
   .sv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; align-items: end; }
@@ -1549,6 +1561,13 @@ span.chat-ava { visibility: hidden; }
 .chat-push-on { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .chat-push-on svg { width: 18px; height: 18px; color: var(--green); }
 .chat-push-on .mini { margin-left: auto; }
+/* 一斉送信のお知らせ（kind: 'news'）と、お得なお知らせを受け取るかの欄（2026-11-30。js/chat.js） */
+.chat-news-tag { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #fff2d9; color: #8a6a2e; font-size: 10.5px; font-weight: 800; box-shadow: inset 0 0 0 1px #e6cf9f; }
+.is-news .chat-b { box-shadow: 0 1px 1px rgba(0, 0, 0, .06), inset 0 0 0 1.5px #e6cf9f; }
+.chat-promo { display: flex; align-items: flex-start; gap: 8px; padding: 2px 2px 0; text-align: left; font-size: 13px; font-weight: 600; line-height: 1.5; cursor: pointer; }
+.chat-promo input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--chat-go); }
+.chat-promo small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 500; color: var(--sub); }
+.chat-promo.in-me { margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--paper); border: 1px solid var(--line); }
 /* 下の入力欄：丸い欄と、丸い送るボタン。いちばん下に貼りつける（キーボードが出ても、欄が見えるように sticky） */
 .chat-bar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px calc(8px + var(--safe-b)); background: #fff; border-top: 1px solid #d6dde5; }
 .chat-bar textarea { flex: 1; min-width: 0; height: 40px; max-height: 120px; padding: 9px 14px; border: 1px solid #d6dde5; border-radius: 20px; background: #f3f5f7; font: inherit; font-size: 16px; line-height: 1.4; color: var(--ink); resize: none; }

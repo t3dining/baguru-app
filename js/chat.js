@@ -18,10 +18,16 @@
  *      rev が変わったときだけ chatList を呼ぶ。ほかの画面でも、まず chatPeek（★CHAT.peek が false のあいだは呼ばない。受け口に無いと合言葉の失敗に数えられる）
  *    - 送るときは、返事を待たずに吹き出しを出す（「送信中」→ 届いたら本物に入れかえ、だめなら「もう一度」）
  *    - sw.js が push を受けたら { type: 'baguru-app', kind: 'chat' } が届くので、すぐ読む
+ *  ・一斉送信（2026-11-30 ko-dai さんの指示「肉の日や期間限定商品の案内をアプリ会員全員に一斉送信できるように」。決めごとの7節。受け口の版 2026-11-30f から）：
+ *    - chatList が、お店のお知らせ（kind: 'news'）を混ぜて返す。トークでは「📣 お知らせ」の札を付けて出す
+ *    - 通知は「お得なお知らせを受け取る」を選んだ人だけ（chatPromo。マイページで切り替え）。はじめて「通知を受け取る」を押すときに、
+ *      「お得なお知らせも通知で受け取る」を選べる（はじめからチェックを入れておく。ko-dai さんの答え「入れておく」）
+ *    - ★CHAT.promo が false のあいだは chatPromo を呼ばない・選ぶ欄も出さない
  * ===================================================================== */
 
 const CHAT_ON = (!!CHAT.online || LOCAL_TEST) && !window.ORDER_ONLY;
-const CHAT_PEEK = !!CHAT.peek || LOCAL_TEST;   // chatPeek を使うか（受け口 2026-11-30e から。この Mac の ?test では、にせの受け口にあるので使う）
+const CHAT_PEEK = !!CHAT.peek || LOCAL_TEST;
+const CHAT_PROMO = !!CHAT.promo || LOCAL_TEST;   // お得なお知らせの通知を選べるか（受け口 2026-11-30f から）   // chatPeek を使うか（受け口 2026-11-30e から。この Mac の ?test では、にせの受け口にあるので使う）
 const CHAT_MSG = {
   bad_member: 'この端末の会員の情報が使えなくなりました。もう一度お試しください',
   need_text: 'メッセージを入れてください',
@@ -62,7 +68,7 @@ async function chatSync(seen = false) {
     await chatPost('chatSeen', { id: top }).then(() => { DB.set('chatSeenId', top); unread = 0; }).catch(() => {});
   }
   const changed = add.length > 0 || unread !== chatState.unread;
-  chatState = { messages, unread };
+  chatState = { messages, unread, promo: typeof r.promo === 'boolean' ? r.promo : !!chatState.promo };
   DB.set('chat', chatState);
   return changed;
 }
@@ -118,7 +124,9 @@ function chatBubble(m, first) {
   // お客さま・お店が書いた字は data-raw（書いたまま）。お店のあいさつ（m.html。アプリの文）は、ほかの文と同じく文節で折る
   const body = m.html ? `<p class="chat-b">${m.html}</p>` : `<p class="chat-b" data-raw>${esc(m.text).replace(/\n/g, '<br>')}</p>`;
   if (mine) return `<div class="chat-row is-mine${first ? ' is-first' : ''}">${t}${body}</div>`;
-  return `<div class="chat-row is-shop${first ? ' is-first' : ''}">${first ? CHAT_AVATAR : '<span class="chat-ava"></span>'}<div class="chat-col">${first ? '<small class="chat-who">バグる</small>' : ''}<div class="chat-line">${body}${t}</div></div></div>`;
+  // お店からのお知らせ（一斉送信。kind: 'news'）：いつもアイコンとお名前を出し、「📣 お知らせ」の札を付ける
+  const news = m.kind === 'news', head = first || news;
+  return `<div class="chat-row is-shop${head ? ' is-first' : ''}${news ? ' is-news' : ''}">${head ? CHAT_AVATAR : '<span class="chat-ava"></span>'}<div class="chat-col">${head ? `<small class="chat-who">バグる${news ? '<span class="chat-news-tag">📣 お知らせ</span>' : ''}</small>` : ''}<div class="chat-line">${body}${t}</div></div></div>`;
 }
 function chatLogHtml() {
   const tel = SHOP.tel.replace(/-/g, '');
@@ -154,11 +162,17 @@ function chatPushState() {
   return Notification.permission === 'granted' && DB.get('chatPush', null) ? 'on' : 'off';
 }
 /** 通知の案内。トークでは、お客さまが一度でも送ったあとだけ、真ん中の札で出す（マイページでは、いつも出す：all） */
+const PROMO_LABEL = 'お得なお知らせ（肉の日・期間限定など）も通知で受け取る';
 function chatPushHtml(all = false) {
   if (!all && !chatState.messages.some(m => m.from !== 'shop')) return '';
   const st = chatPushState(), note = t => (all ? `<p class="hint">${t}</p>` : `<p class="chat-note">${t}</p>`);
-  if (st === 'on') return all ? `<p class="hint chat-push-on">${ICON.check}お店から返事が来たら、通知でお知らせします<button class="mini" data-act="chatPushOff">止める</button></p>` : '';
-  if (st === 'off') return `<div class="chat-push${all ? ' in-me' : ''}"><p><b>お店から返事が来たら、通知でお知らせします</b><small>通知を受け取らないときは、ご登録のメールアドレスにお知らせします</small></p><button class="btn btn-sub" data-act="chatPushOn">通知を受け取る</button></div>`;
+  // マイページ：通知を受け取っているときは、お得なお知らせの通知のオン・オフ（chatPromo）
+  if (st === 'on') return all ? `<p class="hint chat-push-on">${ICON.check}お店から返事が来たら、通知でお知らせします<button class="mini" data-act="chatPushOff">止める</button></p>
+      ${CHAT_PROMO ? `<label class="chat-promo in-me"><input type="checkbox" id="promo-me" ${chatState.promo ? 'checked' : ''}><span>${PROMO_LABEL}<small>お知らせは、通知を止めてもチャットには届きます</small></span></label>` : ''}` : '';
+  // はじめて「通知を受け取る」を押すとき：お得なお知らせも選べる（はじめからチェック。ko-dai さんの答え「入れておく」）
+  if (st === 'off') return `<div class="chat-push${all ? ' in-me' : ''}"><p><b>お店から返事が来たら、通知でお知らせします</b><small>通知を受け取らないときは、ご登録のメールアドレスにお知らせします</small></p>
+      ${CHAT_PROMO ? `<label class="chat-promo"><input type="checkbox" id="promo-first" checked><span>${PROMO_LABEL}</span></label>` : ''}
+      <button class="btn btn-sub" data-act="chatPushOn">通知を受け取る</button></div>`;
   if (st === 'frame') return note('通知は、ホーム画面に追加した公式アプリのアイコンから開くと受け取れます。ここから開いたときは、お店からの返事をご登録のメールアドレスにお知らせします。');
   if (st === 'denied') return note('通知が止められているので、お店からの返事は、ご登録のメールアドレスにお知らせします（通知は、端末の設定から許可できます）。');
   return note('この端末では通知を使えないので、お店からの返事は、ご登録のメールアドレスにお知らせします。');
@@ -248,6 +262,7 @@ const sameKey = (buf, bytes) => { if (!buf) return false; const a = new Uint8Arr
 async function chatPushOn(btn) {
   if (!PUSH_OK || IN_FRAME) return chatPushRedraw();
   btn.disabled = true;
+  const promoWant = CHAT_PROMO && !!$('#promo-first')?.checked;   // 描き直す前に読む
   const asked = Promise.resolve(Notification.requestPermission());   // 古い Safari は Promise を返さないことがある
   try {
     if (await asked !== 'granted') { toast('通知は許可されませんでした。お店からの返事は、メールでお知らせします', 'warn'); return; }
@@ -260,7 +275,9 @@ async function chatPushOn(btn) {
     const j = sub.toJSON();
     await chatPost('chatPushSub', { sub: { endpoint: j.endpoint, keys: j.keys } });
     DB.set('chatPush', { endpoint: j.endpoint, at: new Date().toISOString() });
-    toast('お店からの返事を、通知でお知らせします', 'good');
+    // 「お得なお知らせも通知で受け取る」（チェックを外さなかったとき）。送れなくても、返事の通知はもう届く
+    if (promoWant) await chatPromoPost(true).catch(() => {});
+    toast(promoWant && chatState.promo ? 'お店からの返事と、お得なお知らせを、通知でお届けします' : 'お店からの返事を、通知でお知らせします', 'good');
   } catch (e) {
     toast(e.code ? chatMessage(e) : '通知を設定できませんでした。お店からの返事は、メールでお知らせします', 'warn');
   } finally {
@@ -268,6 +285,23 @@ async function chatPushOn(btn) {
     chatPushRedraw();
   }
 }
+/** お得なお知らせの通知を受け取るか（受け口の chatPromo） */
+async function chatPromoPost(on) {
+  const r = await chatPost('chatPromo', { on: !!on });
+  chatState = { ...chatState, promo: !!r.promo };
+  DB.set('chat', chatState);
+  return chatState.promo;
+}
+/** マイページのオン・オフ（#promo-me を切りかえたとき） */
+function chatPromoSet(el) {
+  const on = el.checked;
+  el.disabled = true;
+  chatPromoPost(on)
+    .then(p => toast(p ? 'お得なお知らせを、通知でお届けします' : 'お得なお知らせの通知を止めました（お知らせは、チャットには届きます）', p ? 'good' : undefined))
+    .catch(e => { el.checked = !on; toast(chatMessage(e), 'warn'); })
+    .finally(() => { el.disabled = false; });
+}
+
 /** マイページの「止める」 */
 async function chatPushOff(btn) {
   btn.disabled = true;
@@ -348,6 +382,7 @@ function chatStart() {
     if (!sheet.hidden) closeSheet();   // アレルギーの一覧（下から出る紙）の「チャットで聞く」から来たとき、紙を閉じる
   });
   document.addEventListener('input', e => { if (e.target.id === 'chat-text') chatInputFit(); });
+  document.addEventListener('change', e => { if (e.target.id === 'promo-me' && CHAT_PROMO) chatPromoSet(e.target); });
   // sw.js から：push が届いた（kind: 'chat'）→ すぐ読む。通知を押した（kind: 'open'）→ チャットの画面へ
   navigator.serviceWorker?.addEventListener('message', e => {
     const d = e.data;
