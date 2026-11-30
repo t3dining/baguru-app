@@ -100,6 +100,7 @@ function render(keepScroll = false) {
   // 注文だけの画面は、注文の画面だけ。登録とテスト用アカウントの入口（バグる Owner から開いたとき。2026-11-04）は、そのまま出す
   if (ORDER_ONLY && !needJoin() && !needTest() && !ORDER_ROUTES.includes(name)) { history.replaceState(null, '', '#menu'); name = 'menu'; arg = ''; }
   document.body.classList.toggle('joining', needInstall() || needTest() || needJoin());   // 下のタブとカートを隠す（app.css）
+  document.body.classList.toggle('chat-mode', name === 'chat' && CHAT_ON);   // お店とのチャット：トークの画面にする（下のタブを隠す。app.css・js/chat.js）
   const v = (ROUTES[name] || viewHome)(arg && decodeURIComponent(arg));
   if (!v) return;
   const y = window.scrollY;

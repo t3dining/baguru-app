@@ -84,24 +84,33 @@ const chatCard = () => (CHAT_ON && ME.registeredAt
   ? `<a class="link-card chat-card${chatState.unread ? ' is-new' : ''}" href="#chat">${ICON.chat}<span><b>お店とチャット${chatState.unread ? `<em>新しい返事 ${chatState.unread}件</em>` : ''}</b><small>ご質問・ご相談を、メッセージで送れます。返事は営業時間内にお店からいたします</small></span><i class="req-go" aria-hidden="true">›</i></a>`
   : '');
 
-const chatDay = at => { const d = chatTime(at); return isNaN(d) ? '' : `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`; };
-// やりとりの字には data-raw を付ける（書いた字のまま見せる。content.js の置きかえ・文節の区切りを入れない）
+const chatDay = at => { const d = chatTime(at); return isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）`; };
+const CHAT_AVATAR = '<img class="chat-ava" src="img/logo.png" alt="">';
+/* トークの形（2026-11-30 ko-dai さんの指示「LINEのようなチャット画面にできますか？／問い合わせページ感が出ているので、もう少し気軽に使ってもらえるよう
+ *  馴染みのあるデザインに」。予約ボードのセッションから）。★LINE のロゴ・名前・絵は使わず、見慣れたトークの形だけにする：
+ *  ・お店は左（白い吹き出し・横に丸いお店のアイコン・つづきの吹き出しにはアイコンを出さない）、お客さまは右（緑の吹き出し）。時刻は吹き出しの横に小さく
+ *  ・日付は真ん中の丸い札。いちばん上に、お店のあいさつ（受け口には無い。この画面だけ）
+ *  ・やりとりの字には data-raw を付ける（書いた字のまま見せる。content.js の置きかえ・文節の区切りを入れない） */
+function chatBubble(m, first) {
+  const d = chatTime(m.at), mine = m.from !== 'shop', t = m.at && !isNaN(d) ? `<time>${hhmm(d)}</time>` : '';
+  // お客さま・お店が書いた字は data-raw（書いたまま）。お店のあいさつ（m.html。アプリの文）は、ほかの文と同じく文節で折る
+  const body = m.html ? `<p class="chat-b">${m.html}</p>` : `<p class="chat-b" data-raw>${esc(m.text).replace(/\n/g, '<br>')}</p>`;
+  if (mine) return `<div class="chat-row is-mine${first ? ' is-first' : ''}">${t}${body}</div>`;
+  return `<div class="chat-row is-shop${first ? ' is-first' : ''}">${first ? CHAT_AVATAR : '<span class="chat-ava"></span>'}<div class="chat-col">${first ? '<small class="chat-who">バグる</small>' : ''}<div class="chat-line">${body}${t}</div></div></div>`;
+}
 function chatLogHtml() {
-  const list = chatState.messages;
-  if (!list.length) {
-    return `<div class="chat-empty">${ICON.chat}<p>ご質問やご相談を、お気軽にお送りください。<br>お店のスタッフがお返事します。</p></div>`;
-  }
-  let day = '';
-  return list.map(m => {
-    const d = chatTime(m.at), dk = chatDay(m.at), mine = m.from !== 'shop';
-    const sep = dk && dk !== day ? `<p class="chat-day"><span>${esc(dk)}</span></p>` : '';
+  const tel = SHOP.tel.replace(/-/g, '');
+  const hello = { from: 'shop', html: `こんにちは。${esc(SHOP.fullName)}です。<br>ご質問やご相談を、お気軽にお送りください。お返事は、営業時間内にお店からいたします。<br>お急ぎのときや、ご予約・ご注文の取り消しは、<a href="tel:${tel}">お電話（${esc(SHOP.tel)}）</a>でお願いします。` };
+  let day = '', prev = null;
+  const rows = chatState.messages.map(m => {
+    const dk = chatDay(m.at), sep = dk && dk !== day ? `<p class="chat-day"><span>${esc(dk)}</span></p>` : '';
+    // つづき：同じ人が、同じ日に、10分以内に続けて送ったもの（アイコンとお名前は、はじめの1つだけ）
+    const first = !!sep || !prev || prev.from !== m.from || chatTime(m.at) - chatTime(prev.at) > 600000;
     day = dk || day;
-    return `${sep}<div class="chat-msg ${mine ? 'is-mine' : 'is-shop'}">
-        ${mine ? '' : '<small class="chat-who">バグる</small>'}
-        <p data-raw>${esc(m.text).replace(/\n/g, '<br>')}</p>
-        <time>${isNaN(d) ? '' : hhmm(d)}</time>
-      </div>`;
+    prev = m;
+    return sep + chatBubble(m, first);
   }).join('');
+  return `${chatBubble(hello, true)}${rows}<div id="chatPushBox">${chatPushHtml()}</div>`;
 }
 
 /* 通知（push）。iPhone はホーム画面に入れたアプリだけ（公式アプリはホーム画面に入れてもらう形）。許可は、ボタンを押したその場で聞く。
@@ -116,44 +125,49 @@ function chatPushState() {
   if (Notification.permission === 'denied') return 'denied';
   return Notification.permission === 'granted' && DB.get('chatPush', null) ? 'on' : 'off';
 }
-/** 通知の案内。お客さまが一度でも送ったあとだけ出す（マイページでは、いつも出す：all） */
+/** 通知の案内。トークでは、お客さまが一度でも送ったあとだけ、真ん中の札で出す（マイページでは、いつも出す：all） */
 function chatPushHtml(all = false) {
   if (!all && !chatState.messages.some(m => m.from !== 'shop')) return '';
-  const st = chatPushState();
-  if (st === 'on') return `<p class="hint chat-push-on">${ICON.check}お店から返事が来たら、通知でお知らせします${all ? '<button class="mini" data-act="chatPushOff">止める</button>' : ''}</p>`;
-  if (st === 'off') return `<div class="chat-push"><p><b>お店から返事が来たら、通知でお知らせします</b><small>通知を受け取らないときは、ご登録のメールアドレスにお知らせします</small></p><button class="btn btn-sub" data-act="chatPushOn">通知を受け取る</button></div>`;
-  if (st === 'frame') return '<p class="hint">通知は、ホーム画面に追加した公式アプリのアイコンから開くと受け取れます。ここから開いたときは、お店からの返事をご登録のメールアドレスにお知らせします。</p>';
-  if (st === 'denied') return '<p class="hint">通知が止められているので、お店からの返事は、ご登録のメールアドレスにお知らせします（通知は、端末の設定から許可できます）。</p>';
-  return '<p class="hint">この端末では通知を使えないので、お店からの返事は、ご登録のメールアドレスにお知らせします。</p>';
+  const st = chatPushState(), note = t => (all ? `<p class="hint">${t}</p>` : `<p class="chat-note">${t}</p>`);
+  if (st === 'on') return all ? `<p class="hint chat-push-on">${ICON.check}お店から返事が来たら、通知でお知らせします<button class="mini" data-act="chatPushOff">止める</button></p>` : '';
+  if (st === 'off') return `<div class="chat-push${all ? ' in-me' : ''}"><p><b>お店から返事が来たら、通知でお知らせします</b><small>通知を受け取らないときは、ご登録のメールアドレスにお知らせします</small></p><button class="btn btn-sub" data-act="chatPushOn">通知を受け取る</button></div>`;
+  if (st === 'frame') return note('通知は、ホーム画面に追加した公式アプリのアイコンから開くと受け取れます。ここから開いたときは、お店からの返事をご登録のメールアドレスにお知らせします。');
+  if (st === 'denied') return note('通知が止められているので、お店からの返事は、ご登録のメールアドレスにお知らせします（通知は、端末の設定から許可できます）。');
+  return note('この端末では通知を使えないので、お店からの返事は、ご登録のメールアドレスにお知らせします。');
 }
 
 function viewChat() {
   return {
-    tab: 'me', title: 'お店とチャット', back: '#me',
+    tab: 'me', title: '', back: '#me',   // title が空：上の帯は、お店の丸いアイコンと「炭焼ハンバーグ バグる」（app.js の render）
     html: `
-      <div class="chat-head">${ICON.chat}<div><b>お店とチャット</b><small>${esc(CHAT.note)}</small></div></div>
-      <div class="chat-log" id="chatLog">${chatLogHtml()}</div>
-      <div id="chatPushBox">${chatPushHtml()}</div>
-      <div class="chat-form">
-        <label class="field"><span>メッセージ</span><textarea id="chat-text" rows="3" maxlength="${CHAT.max}" placeholder="例：アレルギーのことで聞きたいです"></textarea></label>
-        <button class="btn btn-main btn-block" data-act="chatSend">送る</button>
-      </div>
-      <p class="hint">ご予約・ご注文の取り消しや、お急ぎのときは、<a class="link-inline" href="tel:${SHOP.tel.replace(/-/g, '')}">お電話（${esc(SHOP.tel)}）</a>でお願いします。</p>`,
+      <div class="chat-room">
+        <div class="chat-log" id="chatLog">${chatLogHtml()}</div>
+        <div class="chat-bar">
+          <textarea id="chat-text" rows="1" maxlength="${CHAT.max}" placeholder="メッセージを入力" aria-label="メッセージ"></textarea>
+          <button class="chat-go" data-act="chatSend" aria-label="送る" disabled>${ICON.send}</button>
+        </div>
+      </div>`,
     after: () => { chatScrollEnd(); chatPull(true); },
   };
 }
 function chatScrollEnd() {
-  const log = $('#chatLog');
-  if (log?.lastElementChild && chatState.messages.length) log.lastElementChild.scrollIntoView({ block: 'center' });
+  if ($('#chatLog')) window.scrollTo(0, document.documentElement.scrollHeight);
 }
-/** やりとりだけ書きかえる（書きかけのメッセージを消さないため。画面ごとは描き直さない） */
+/** やりとりだけ書きかえる（書きかけのメッセージを消さないため。画面ごとは描き直さない）。いちばん下を見ていたら、新しいものまで下げる */
 function chatDrawLog() {
   const log = $('#chatLog');
   if (!log) return;
   const nearEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160;
   log.innerHTML = chatLogHtml();
-  $('#chatPushBox').innerHTML = chatPushHtml();
   if (nearEnd) chatScrollEnd();
+}
+/** 入力欄：書いた行の数だけ広げる（5行まで）・空のときは送るボタンを押せない */
+function chatInputFit() {
+  const el = $('#chat-text'), go = $('.chat-go');
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+  if (go && !chatBusy) go.disabled = !el.value.trim();
 }
 
 /* ---------- 送る・通知 ---------- */
@@ -165,13 +179,13 @@ async function chatSend(btn) {
   if (chatBusy) return;
   chatBusy = true;
   btn.disabled = true;
-  const label = btn.textContent;
-  btn.textContent = '送っています…';
+  btn.classList.add('is-busy');
   try {
     chatRid = chatRid || randomRid('c');
     const r = await chatPost('chatSend', { text, rid: chatRid, via: 'アプリ' });
     chatRid = '';
     el.value = '';
+    chatInputFit();
     const m = r.message && r.message.id ? r.message : { id: `local-${Date.now()}`, at: Date.now(), from: 'guest', text };   // 送り直しの答え（again）も同じ message
     if (!chatState.messages.some(x => x.id === m.id)) chatState.messages.push(m);
     DB.set('chat', chatState);
@@ -181,8 +195,8 @@ async function chatSend(btn) {
     toast(chatMessage(e), 'warn');
   } finally {
     chatBusy = false;
-    btn.disabled = false;
-    btn.textContent = label;
+    btn.classList.remove('is-busy');
+    chatInputFit();
   }
 }
 
@@ -249,7 +263,7 @@ function chatStart() {
   document.addEventListener('visibilitychange', () => chatPull());
   window.addEventListener('hashchange', () => { if (routeName() !== 'chat') chatPull(); });   // チャットの画面は、開いたときに viewChat の after で読む
   // 書きかえたら、新しい印で送る（同じ文の送り直しだけを1件にまとめる）
-  document.addEventListener('input', e => { if (e.target.id === 'chat-text') chatRid = ''; });
+  document.addEventListener('input', e => { if (e.target.id === 'chat-text') { chatRid = ''; chatInputFit(); } });
   // 通知を押したとき、開いている画面へ（sw.js が送る）
   navigator.serviceWorker?.addEventListener('message', e => {
     const d = e.data;
