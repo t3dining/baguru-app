@@ -471,6 +471,8 @@ const ICON = {
   seat: svg('<path d="M7 3.5h10v7.5H7z"/><path d="M5 11h14v3H5zM7 14v6.5M17 14v6.5"/>'),
   wallet: svg('<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1.2" fill="currentColor"/>'),
   menu: svg('<path d="M6 3.5v7a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2v-7M8 12.5v8M16.5 20.5V3.5c-2 1-3 3.5-3 6.5v3h3"/>'),
+  // アンケートで使う（吹き出し）
+  chat: svg('<path d="M4.5 5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5V17h-2A1.5 1.5 0 0 1 3 15.5v-9A1.5 1.5 0 0 1 4.5 5z"/><path d="M7.5 9.5h9M7.5 12.5h6"/>'),
   // スタンプのQRで使う
   qr: svg('<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 18.5v2M20.5 14v2"/>'),
 };

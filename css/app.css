@@ -1458,3 +1458,35 @@ body.joining .tabs, body.joining #cartBtn, body.joining #meBtn, body.joining .ca
 .join-head p { margin: 0; color: var(--sub); font-size: 13.5px; }
 .move-head { margin: 18px 2px 6px; font-size: 15px; }
 
+
+/* ---- アンケート（#survey。2026-11-30 ko-dai さんの指示「アプリにもホームページと同じアンケートのページを」。中身は data.js の SURVEY、画面は app.js の viewSurvey） ---- */
+.survey-card b em { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--flame); color: var(--coal); font-size: 11px; font-style: normal; font-weight: 700; vertical-align: 2px; }
+.survey .req, .survey .opt { margin-left: 4px; font-style: normal; vertical-align: 1px; }
+.sv-head { display: flex; align-items: center; gap: 12px; margin: 12px 0 0; padding: 16px; border-radius: var(--r); background: var(--coal); color: #fff; }
+.sv-head svg { flex: none; width: 44px; height: 44px; padding: 9px; border-radius: 12px; color: var(--flame); background: rgba(255, 255, 255, .08); }
+.sv-head small { display: block; font: 600 12px "Oswald", sans-serif; letter-spacing: .14em; color: var(--flame); }
+.sv-head b { display: block; margin-top: 2px; font-size: 19px; font-weight: 900; line-height: 1.35; }
+.sv-lead { margin: 12px 2px 16px; font-size: 14.5px; line-height: 1.75; }
+.sv-q { margin-bottom: 16px; }
+.sv-q .recruit-label { margin-bottom: 6px; }
+.sv-q .r-row .r-chip span { font-weight: 600; }
+/* 全体の満足度：5つを1行に（数字を大きく、言葉を下に） */
+.sv-overall { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.sv-overall .r-chip span { display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; padding: 8px 2px; }
+.sv-overall .r-chip b { font: 600 20px/1 "Oswald", sans-serif; }
+.sv-overall .r-chip small { font-size: 11px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+/* 項目ごとの満足度：項目の名前と、5〜1 の小さなボタン */
+.sv-scale { margin: 0 2px 8px; }
+.sv-row { padding: 10px 0; border-top: 1px dashed var(--line); }
+.sv-row:first-of-type { border-top: 0; }
+.sv-item { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 700; }
+.sv-five { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.sv-five .r-chip span { display: flex; width: 100%; min-width: 0; padding: 7px 2px; font: 600 16px/1.2 "Oswald", sans-serif; }
+.survey .r-chip input:focus-visible + span { outline: 3px solid var(--flame); outline-offset: 1px; }
+.sv-done .btn { margin-top: 12px; }
+/* 知ったきっかけ・年代／お名前・メール：スマホは1列（2列だと見出しと入れる例が切れる）、広い画面は2列 */
+@media (min-width: 560px) {
+  .sv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; align-items: end; }
+  .sv-row { display: grid; grid-template-columns: 11em 1fr; align-items: center; gap: 10px; }
+  .sv-item { margin: 0; }
+}

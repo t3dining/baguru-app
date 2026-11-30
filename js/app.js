@@ -76,10 +76,10 @@ const saveCart = () => DB.set('cart', cart);
 const ROUTES = {
   home: viewHome, menu: viewMenu, cart: viewCart, checkout: viewCheckout, request: viewRequest,
   order: viewOrder, stamp: viewStamp, shop: viewShop, me: viewMe, reserve: viewReserve, privacy: viewPrivacy, join: viewJoin, install: viewInstallGate, test: viewTestGate,
-  recruit: viewRecruit,
+  recruit: viewRecruit, survey: viewSurvey,
 };
 // 入力の途中で消えないよう、ほかのタブの書き換えでは描き直さない画面
-const NO_LIVE = ['checkout', 'request', 'me', 'reserve', 'join', 'test', 'recruit'];
+const NO_LIVE = ['checkout', 'request', 'me', 'reserve', 'join', 'test', 'recruit', 'survey'];
 
 // ★会員登録をしていない人には、登録の画面だけを出す（2026-11-02 ko-dai さんの指示）。アプリのどの画面も、予約も注文も、登録のあと。
 // マネージの「アプリで見る」では止めない。受け口では止めていない（ホームページのネット予約が同じ口を使うため）
@@ -234,6 +234,7 @@ function viewHome() {
       <ul class="news">${NEWS.map((n, i) => `
         <li data-news="${i}"><time>${n.date.slice(5).replace('-', '/')}</time><b class="fit-1" data-nf="title">${esc(n.title)}</b><p data-nf="body">${esc(n.body)}</p></li>`).join('')}
       </ul>
+      ${surveyCard()}
       <a class="link-card" href="${SHOP.instagram}" target="_blank" rel="noopener">${ICON.insta}<span><b>最新情報は Instagram で</b><small>@baguru.hamburg</small></span></a>
       <footer class="home-foot">
         <img src="img/logo.png" alt="">
@@ -1448,6 +1449,7 @@ function viewShop() {
       ${openCalHtml()}
       <a class="link-card" href="#menu/dine">${ICON.menu}<span><b>店内のメニュー</b><small>お店でお召し上がりのメニューは、「メニュー」のタブで見られます</small></span></a>
       ${recruitCard()}
+      ${surveyCard()}
       ${faqHtml()}
       <h2 class="sec" data-en="OUR SHOPS">系列店</h2>
       ${SHOP.sisters.map(s => `<div class="sister">
@@ -1546,6 +1548,120 @@ async function sendRecruit(btn) {
     btn.textContent = label;
   }
 }
+
+/* ---- アンケート（2026-11-30 ko-dai さんの指示「アプリにもホームページと同じアンケートのページを作成してください」） ----
+ *  質問・選ぶもの・文は、ホームページのアンケート（survey.html）と同じ（data.js の SURVEY）。ホームのお知らせのすぐ下と、お店の情報から開く（#survey）。
+ *  送り先もホームページと同じ受け口の survey（合言葉は要らない）。受け口が、タブ「アンケート」に足し、お店にメールで知らせる（予約ボードの「アンケート結果」でも見られる）。
+ *  ・匿名でよい。必須は「ご利用の方法」と「全体の満足度」だけ。お名前・メールは、会員の情報を入れておかない（入れたい人だけが入れる）
+ *  ・受付の印（rid）を付ける。返事が途中で切れて送り直しても1件。中身を変えたら新しい印（ホームページの js/survey.js と同じ）
+ *  ・via: 'アプリ' … アプリから来た印（受け口はまだ見ていない。採用の応募と同じ）
+ *  ・★「Googleの口コミを書く」は、送ったあと、満足度にかかわらず全員に同じように出す（よい答えの人だけに出すのは Google の決まりで禁止） */
+const surveyCard = () => `<a class="link-card survey-card" href="#survey">${ICON.chat}<span><b>アンケート<em>2〜3分</em></b><small>ご感想をお聞かせください。お名前を入れずに答えられます。いただいた声は、スタッフ全員で読ませていただきます</small></span></a>`;
+let surveyRid = '';
+function viewSurvey() {
+  const Q = SURVEY, opt = '<em class="opt">任意</em>', need = '<em class="req">必須</em>';
+  const chip = (name, value, label, type = 'radio') => `<label class="r-chip"><input type="${type}" name="${name}" value="${esc(String(value))}"><span>${label}</span></label>`;
+  const options = list => `<option value="">選ばない</option>${list.map(x => `<option>${esc(x)}</option>`).join('')}`;
+  surveyRid = '';
+  return {
+    tab: 'home', title: 'アンケート', back: '#home',
+    html: `
+      <div id="sv-form" class="survey">
+        <div class="sv-head">${ICON.chat}<div><small>SURVEY</small><b>${esc(Q.title)}</b></div></div>
+        <p class="sv-lead">${esc(Q.lead)}</p>
+        <div class="sv-q"><span class="recruit-label">ご利用の方法 ${need}</span>
+          <div class="r-row sv-use">${Q.use.map(u => chip('sv-use', u, esc(u))).join('')}</div></div>
+        <label class="field"><span>ご利用の日 ${opt}</span><input id="sv-visit" type="date" max="${dateKey(new Date())}"></label>
+        <div class="sv-q"><span class="recruit-label">全体の満足度 ${need}</span>
+          <div class="sv-overall">${Q.overall.map(([n, t]) => chip('sv-overall', n, `<b>${n}</b><small>${esc(t)}</small>`)).join('')}</div></div>
+        <div class="sv-q"><span class="recruit-label">項目ごとの満足度 ${opt}</span>
+          <p class="hint sv-scale">${esc(Q.scale)}</p>
+          ${Q.items.map(([k, t]) => `<div class="sv-row"><span class="sv-item">${esc(t)}</span><div class="sv-five">${[5, 4, 3, 2, 1].map(n => chip(`sv-${k}`, n, String(n))).join('')}</div></div>`).join('')}</div>
+        <div class="sv-q"><span class="recruit-label">召し上がったもの <em class="opt">任意・いくつでも</em></span>
+          <div class="r-row sv-menus">${Q.menus.map(m => chip('sv-menus', m, esc(m), 'checkbox')).join('')}</div></div>
+        <label class="field"><span>よかったところ ${opt}</span><textarea id="sv-good" rows="3" maxlength="1000" placeholder="おいしかったメニュー、うれしかったことなど"></textarea></label>
+        <label class="field"><span>気になったところ・こうしてほしいこと ${opt}</span><textarea id="sv-bad" rows="3" maxlength="1000" placeholder="待ち時間、味、量、お店のことなど、なんでもどうぞ"></textarea></label>
+        <div class="sv-q"><span class="recruit-label">また来たいと思いますか ${opt}</span>
+          <div class="r-row sv-again">${Q.again.map(a => chip('sv-again', a, esc(a))).join('')}</div></div>
+        <div class="sv-two">
+          <label class="field"><span>バグるを何で知りましたか ${opt}</span><select id="sv-found">${options(Q.found)}</select></label>
+          <label class="field"><span>年代 ${opt}</span><select id="sv-age">${options(Q.age)}</select></label>
+        </div>
+        <div class="sv-two">
+          <label class="field"><span>お名前 ${opt}</span><input id="sv-name" autocomplete="off" maxlength="40" placeholder="入れなくてもかまいません"></label>
+          <label class="field"><span>メールアドレス ${opt}</span><input id="sv-email" type="email" inputmode="email" autocomplete="off" maxlength="120" placeholder="お返事がほしい方だけ"></label>
+        </div>
+        <p class="hint">お答えは、お店をよくするための参考にだけ使います（<button class="link-inline" data-act="privacy">個人情報の扱い</button>）。ホームページやアプリには載せません。</p>
+        <p class="notice warn" id="sv-msg" hidden></p>
+        <button class="btn btn-main btn-block" data-act="surveySend">この内容で送る</button>
+      </div>
+      <div id="sv-done" class="recruit-done sv-done" hidden>
+        ${ICON.check}<b>ご協力ありがとうございました</b>
+        <p>いただいたご意見は、スタッフ全員で読ませていただきます。またのご来店をお待ちしております。</p>
+        <p>よろしければ、Googleの口コミにもご感想をお寄せください。</p>
+        <a class="btn btn-sub btn-block" href="${esc(Q.reviewUrl)}" target="_blank" rel="noopener">Googleの口コミを書く</a>
+      </div>`,
+  };
+}
+// ホームページの js/survey.js と同じ言葉（受け口の答えの印ごと）
+const SURVEY_MSG = {
+  need_use: 'ご利用の方法を選んでください。',
+  need_overall: '全体の満足度を選んでください。',
+  bad_email: 'メールアドレスの形が違います（入れなくてもかまいません）。',
+  busy: 'ただいま混み合っています。少し時間を置いて、もう一度お試しください。',
+  bad_input: '送れませんでした。お手数ですが、画面を開き直して、もう一度お試しください。',
+  not_saved: '送れませんでした。少し時間を置いて、もう一度お試しください。',
+  not_ready: 'アンケートはただいま準備中です。お手数ですが、少し時間を置いてお試しください。',
+  unknown_action: 'アンケートはただいま準備中です。お手数ですが、少し時間を置いてお試しください。',
+  offline: 'つながりませんでした。電波の良い所で、もう一度お試しください。',
+  no_answer: 'つながりませんでした。時間を置いて、もう一度お試しください。',
+};
+function surveySay(t) {
+  const m = $('#sv-msg');
+  if (!m) return;
+  m.textContent = t || '';
+  m.hidden = !t;
+  if (t) m.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+/** アンケートを送る（受け口の survey）。値の形は、ホームページの js/survey.js と同じ */
+async function sendSurvey(btn) {
+  const val = id => ($(`#${id}`)?.value || '').trim();
+  const picked = name => $(`input[name="${name}"]:checked`)?.value || '';
+  const v = {
+    action: 'survey', via: 'アプリ', website: '',
+    use: picked('sv-use'), visit: val('sv-visit'), overall: Number(picked('sv-overall')) || 0,
+    menus: $$('input[name="sv-menus"]:checked').map(c => c.value),
+    good: val('sv-good'), bad: val('sv-bad'), again: picked('sv-again'), found: val('sv-found'), age: val('sv-age'),
+    name: val('sv-name'), email: val('sv-email'),
+  };
+  SURVEY.items.forEach(([k]) => { v[k] = Number(picked(`sv-${k}`)) || 0; });
+  if (!v.use) return surveySay(SURVEY_MSG.need_use);
+  if (!v.overall) return surveySay(SURVEY_MSG.need_overall);
+  if (v.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) return surveySay(SURVEY_MSG.bad_email);
+  surveySay('');
+  btn.disabled = true;
+  const label = btn.textContent;
+  btn.textContent = '送っています…';
+  try {
+    await baguruLib();
+    surveyRid = surveyRid || BaguruApi.rid();
+    await BaguruApi.post({ ...v, rid: surveyRid });
+    surveyRid = '';
+    $('#sv-form').hidden = true;
+    $('#sv-done').hidden = false;
+    window.scrollTo(0, 0);
+    FX.confetti({ kind: 'pop' });
+  } catch (e) {
+    const code = e.code || 'no_answer';
+    surveySay((SURVEY_MSG[code] || SURVEY_MSG.no_answer) + (code === 'no_answer' ? `（お電話：${SHOP.tel}）` : ''));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+// 中身を変えたら、新しい印で送る（ホームページと同じ）。答えのまちがいの知らせも消す
+document.addEventListener('input', e => { if (e.target.closest?.('#sv-form')) { surveyRid = ''; if ($('#sv-msg') && !$('#sv-msg').hidden) surveySay(''); } });
+document.addEventListener('change', e => { if (e.target.closest?.('#sv-form')) surveyRid = ''; });
 
 /* ---- 営業日カレンダー（2026-11-04 ko-dai さんの指示。予約のタブと、お店の情報に出す） ----
  *  休みかどうかは isClosedDay（T3Works の定休日・臨時休業・臨時営業 → data.js の順。common.js）。T3Works から来るのは60日先までなので、今月から3か月分。
@@ -1925,6 +2041,7 @@ const ACTIONS = {
   privacy: () => openPrivacy(),
   recruitEntry: () => $('#r-entry')?.scrollIntoView({ block: 'start', behavior: 'smooth' }),   // 採用情報の「応募する」（下のフォームへ）
   recruitSend: (a, el) => sendRecruit(el),
+  surveySend: (a, el) => sendSurvey(el),   // アンケートの「この内容で送る」
   memberDelete: () => openDeleteMember(),
   testMake: (_, el) => makeTestFrom(el),
   testReset: () => openTestReset(),
@@ -1949,7 +2066,7 @@ const ACTIONS = {
 };
 
 // バグるマネージの「アプリで見る」の中では、注文・スタンプ・特典・登録など、動かすと本物に残るものは止める（js/content.js の PREVIEW）
-const PREVIEW_STOP = new Set(['submit', 'request', 'cancel', 'stamp', 'lineMove', 'coupon', 'register', 'reset', 'install-guide', 'memberCode', 'memberTake', 'memberBack', 'memberDelete', 'recruitSend']);
+const PREVIEW_STOP = new Set(['submit', 'request', 'cancel', 'stamp', 'lineMove', 'coupon', 'register', 'reset', 'install-guide', 'memberCode', 'memberTake', 'memberBack', 'memberDelete', 'recruitSend', 'surveySend']);
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
