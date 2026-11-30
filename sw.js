@@ -42,7 +42,10 @@ self.addEventListener('push', e => {
   const body = pushText(d.body, 200) || 'アプリを開いて、お店とのチャットをご覧ください';
   const opts = { body, icon: CHAT_ICON, badge: CHAT_ICON, tag: pushText(d.tag, 60) || 'chat', renotify: true, data: { url: CHAT_URL } };
   if (typeof d.at === 'number' && isFinite(d.at)) opts.timestamp = d.at;
-  e.waitUntil(self.registration.showNotification(title, opts));
+  // 開いている公式アプリの画面に「チャットが変わった」と知らせる（すぐ読み直す。2026-11-30 ko-dai さんの「反映時間…最短に」）
+  const tell = self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then(list => list.forEach(c => { try { if (new URL(c.url).pathname.startsWith(BASE)) c.postMessage({ type: 'baguru-app', kind: 'chat' }); } catch (x) { /* 読めない画面は飛ばす */ } }));
+  e.waitUntil(Promise.all([self.registration.showNotification(title, opts), tell]));
 });
 
 self.addEventListener('notificationclick', e => {

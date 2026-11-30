@@ -13,9 +13,15 @@
  *  ・push を受けて通知を出すのは sw.js。押したら #chat を開く（開いている画面があれば、そこへ { type: 'baguru-app', kind: 'open', hash } を送る）
  *  ・★CHAT.online が false のあいだは何も出さない・何も呼ばない（受け口に無い action を呼ぶと、合言葉の失敗に数えられる）
  *  ・受け口の口の名前と形は、決めごとの4節（予約ボードのセッションが決めた。受け口の版 2026-11-30d から）
+ *  ・速くする（2026-11-30 ko-dai さんの指示「チャットの反映時間、読み込み時間も長いので最短にしてください」。予約ボードのセッションから。受け口の版 2026-11-30e から）：
+ *    - チャットの画面では CHAT.peekEvery ごとに chatPeek（シートを読まない軽い口。答えの rev はやりとりが変わると変わる）を聞き、
+ *      rev が変わったときだけ chatList を呼ぶ。ほかの画面でも、まず chatPeek（★CHAT.peek が false のあいだは呼ばない。受け口に無いと合言葉の失敗に数えられる）
+ *    - 送るときは、返事を待たずに吹き出しを出す（「送信中」→ 届いたら本物に入れかえ、だめなら「もう一度」）
+ *    - sw.js が push を受けたら { type: 'baguru-app', kind: 'chat' } が届くので、すぐ読む
  * ===================================================================== */
 
 const CHAT_ON = (!!CHAT.online || LOCAL_TEST) && !window.ORDER_ONLY;
+const CHAT_PEEK = !!CHAT.peek || LOCAL_TEST;   // chatPeek を使うか（受け口 2026-11-30e から。この Mac の ?test では、にせの受け口にあるので使う）
 const CHAT_MSG = {
   bad_member: 'この端末の会員の情報が使えなくなりました。もう一度お試しください',
   need_text: 'メッセージを入れてください',
@@ -30,7 +36,9 @@ const chatMessage = e => CHAT_MSG[e.code] || ORDER_MSG[e.code] || ORDER_MSG.no_a
 
 // 端末の写し（受け口の答えを写して見せるだけ。決めるのは受け口）。messages：{ id, at, from: 'guest'｜'shop', text }、unread：まだ読んでいないお店の返事の数
 let chatState = (() => { const c = DB.get('chat', null); return c && Array.isArray(c.messages) ? c : { messages: [], unread: 0 }; })();
-let chatAt = 0, chatRid = '', chatBusy = false;
+let chatAt = 0, chatSyncing = false, chatAgain = false, chatPeeking = false;
+let chatRev = DB.get('chatRev', null);   // 前に読んだときの rev（chatPeek・chatList の答え。変わったら読み直す）
+let chatPending = [];                     // 送っている途中・送れなかった吹き出し { tmp, text, rid, at, state: 'sending'｜'failed', err }。端末には残さない
 
 /** at（受け口はミリ秒の数。端末の写しの古い形の字にも合わせる）を日時に */
 const chatTime = at => new Date(typeof at === 'number' || /^\d+$/.test(String(at)) ? Number(at) : at);
@@ -44,12 +52,13 @@ const chatPost = (action, extra = {}) => memberReady()
 async function chatSync(seen = false) {
   const last = chatState.messages.length ? chatState.messages[chatState.messages.length - 1].id : '';
   const r = await chatPost('chatList', last ? { since: last } : {});
+  if (r.rev !== undefined) { chatRev = r.rev; DB.set('chatRev', chatRev); }
   const add = (r.messages || []).filter(m => m && m.id && typeof m.text === 'string' && !chatState.messages.some(x => x.id === m.id));
   let unread = Math.max(0, Number(r.unread) || 0);
   const messages = [...chatState.messages, ...add].sort((a, b) => chatTime(a.at) - chatTime(b.at)).slice(-300);
-  // チャットの画面で出したら、いちばん新しいところまで読んだことにする（同じ id は2度送らない）
-  const top = messages.length ? messages[messages.length - 1].id : '';
-  if (seen && top && (unread > 0 || DB.get('chatSeenId', '') !== top) && !String(top).startsWith('local-')) {
+  // チャットの画面で出したら、お店のいちばん新しい返事まで読んだことにする（同じ id は2度送らない。お客さまが自分で送っただけのときは送らない）
+  const top = [...messages].reverse().find(m => m.from === 'shop')?.id || '';
+  if (seen && top && (unread > 0 || DB.get('chatSeenId', '') !== top)) {
     await chatPost('chatSeen', { id: top }).then(() => { DB.set('chatSeenId', top); unread = 0; }).catch(() => {});
   }
   const changed = add.length > 0 || unread !== chatState.unread;
@@ -58,18 +67,30 @@ async function chatSync(seen = false) {
   return changed;
 }
 
-/** 読みに行く。チャットの画面ではいつも（CHAT.every ごと）、ほかの画面では CHAT.gap に1回まで */
+/** 読みに行く（chatList）。チャットの画面ではいつも、ほかの画面では CHAT.gap に1回まで。読んでいる途中に頼まれたら、終わってからもう1回 */
 function chatPull(force = false) {
   if (!chatReady() || document.visibilityState !== 'visible') return;
+  if (chatSyncing) { chatAgain = true; return; }
   const on = routeName() === 'chat';
   if (!force && !on && Date.now() - chatAt < CHAT.gap) return;
   chatAt = Date.now();
+  chatSyncing = true;
   chatSync(on).then(changed => {
     chatBadge();
     if (!changed) return;
     if (routeName() === 'chat') chatDrawLog();
     else if (!NO_LIVE.includes(routeName()) && !sheet.classList.contains('show')) render(true);
-  }).catch(() => {});   // つながらないときは、次の回に
+  }).catch(() => {})   // つながらないときは、次の回に
+    .finally(() => { chatSyncing = false; if (chatAgain) { chatAgain = false; chatPull(true); } });
+}
+/** 変わったかだけ聞く（chatPeek。軽い）。rev が前と違えば読む。CHAT.peek が false のあいだは、今までどおり chatPull だけ */
+function chatCheck(force = false) {
+  if (!CHAT_PEEK) return chatPull(force);
+  if (!chatReady() || document.visibilityState !== 'visible' || chatPeeking) return;
+  if (!force && routeName() !== 'chat' && Date.now() - chatAt < CHAT.gap) return;
+  chatPeeking = true;
+  chatPost('chatPeek').then(r => { if (r.rev !== chatRev || chatRev === null) chatPull(true); else chatAt = Date.now(); })
+    .catch(() => {}).finally(() => { chatPeeking = false; });
 }
 
 /** マイページのボタンに、お店からの新しい返事の印 */
@@ -110,7 +131,13 @@ function chatLogHtml() {
     prev = m;
     return sep + chatBubble(m, first);
   }).join('');
-  return `${chatBubble(hello, true)}${rows}<div id="chatPushBox">${chatPushHtml()}</div>`;
+  // 送っている途中・送れなかった吹き出し（右・緑。時刻の代わりに「送信中」、送れなかったら「もう一度」）
+  const wait = chatPending.map((p, i) => `<div class="chat-row is-mine is-pending${p.state === 'failed' ? ' is-failed' : ''}${i === 0 && prev?.from === 'shop' ? ' is-first' : ''}">
+      ${p.state === 'failed'
+    ? `<span class="chat-fail"><b>送れませんでした</b><button class="mini" data-act="chatRetry" data-arg="${p.tmp}">もう一度</button><button class="mini" data-act="chatDrop" data-arg="${p.tmp}">消す</button></span>`
+    : '<time class="chat-sending">送信中</time>'}
+      <p class="chat-b" data-raw>${esc(p.text).replace(/\n/g, '<br>')}</p></div>`).join('');
+  return `${chatBubble(hello, true)}${rows}${wait}<div id="chatPushBox">${chatPushHtml()}</div>`;
 }
 
 /* 通知（push）。iPhone はホーム画面に入れたアプリだけ（公式アプリはホーム画面に入れてもらう形）。許可は、ボタンを押したその場で聞く。
@@ -154,10 +181,10 @@ function chatScrollEnd() {
   if ($('#chatLog')) window.scrollTo(0, document.documentElement.scrollHeight);
 }
 /** やりとりだけ書きかえる（書きかけのメッセージを消さないため。画面ごとは描き直さない）。いちばん下を見ていたら、新しいものまで下げる */
-function chatDrawLog() {
+function chatDrawLog(toEnd = false) {
   const log = $('#chatLog');
   if (!log) return;
-  const nearEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160;
+  const nearEnd = toEnd || window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160;
   log.innerHTML = chatLogHtml();
   if (nearEnd) chatScrollEnd();
 }
@@ -167,37 +194,50 @@ function chatInputFit() {
   if (!el) return;
   el.style.height = 'auto';
   el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
-  if (go && !chatBusy) go.disabled = !el.value.trim();
+  if (go) go.disabled = !el.value.trim();
 }
 
 /* ---------- 送る・通知 ---------- */
 
-async function chatSend(btn) {
+/** 「送る」：返事を待たずに吹き出しを出して、裏で送る（続けて送ってもよい。1つずつ受付の印 rid を付けるので、送り直しても1件） */
+function chatSend() {
   const el = $('#chat-text'), text = (el?.value || '').trim();
   if (!text) { el?.focus(); return toast(CHAT_MSG.need_text, 'warn'); }
   if (text.length > CHAT.max) return toast(CHAT_MSG.too_long, 'warn');
-  if (chatBusy) return;
-  chatBusy = true;
-  btn.disabled = true;
-  btn.classList.add('is-busy');
+  const p = { tmp: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, text, rid: randomRid('c'), at: Date.now(), state: 'sending' };
+  chatPending.push(p);
+  el.value = '';
+  chatInputFit();
+  el.focus();
+  chatDrawLog(true);
+  chatSendOne(p);
+}
+async function chatSendOne(p) {
+  p.state = 'sending';
   try {
-    chatRid = chatRid || randomRid('c');
-    const r = await chatPost('chatSend', { text, rid: chatRid, via: 'アプリ' });
-    chatRid = '';
-    el.value = '';
-    chatInputFit();
-    const m = r.message && r.message.id ? r.message : { id: `local-${Date.now()}`, at: Date.now(), from: 'guest', text };   // 送り直しの答え（again）も同じ message
-    if (!chatState.messages.some(x => x.id === m.id)) chatState.messages.push(m);
+    const r = await chatPost('chatSend', { text: p.text, rid: p.rid, via: 'アプリ' });
+    const m = r.message && r.message.id ? r.message : { id: `local-${p.at}`, at: p.at, from: 'guest', text: p.text };   // 送り直しの答え（again）も同じ message
+    chatPending = chatPending.filter(x => x !== p);
+    if (!chatState.messages.some(x => x.id === m.id)) chatState.messages = [...chatState.messages, m].sort((a, b) => chatTime(a.at) - chatTime(b.at));
     DB.set('chat', chatState);
-    chatDrawLog();
-    chatScrollEnd();
   } catch (e) {
-    toast(chatMessage(e), 'warn');
-  } finally {
-    chatBusy = false;
-    btn.classList.remove('is-busy');
-    chatInputFit();
+    p.state = 'failed';
+    p.err = chatMessage(e);
+    toast(p.err, 'warn');
   }
+  chatDrawLog();
+}
+/** 送れなかった吹き出しの「もう一度」（同じ印で送るので、お店に届いていても1件）・「消す」 */
+function chatRetry(tmp) {
+  const p = chatPending.find(x => x.tmp === tmp);
+  if (!p) return;
+  p.state = 'sending';
+  chatDrawLog();
+  chatSendOne(p);
+}
+function chatDrop(tmp) {
+  chatPending = chatPending.filter(x => x.tmp !== tmp);
+  chatDrawLog();
 }
 
 const keyBytes = b64 => { const s = atob(String(b64).replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(b64.length / 4) * 4, '=')); return Uint8Array.from(s, c => c.charCodeAt(0)); };
@@ -259,17 +299,24 @@ const chatMeHtml = () => (CHAT_ON && ME.registeredAt ? `<h2 class="sec">お店�
 function chatStart() {
   if (!CHAT_ON || PREVIEW) return;
   chatBadge();
-  setInterval(() => { if (routeName() === 'chat') chatPull(); }, CHAT.every);
-  document.addEventListener('visibilitychange', () => chatPull());
-  window.addEventListener('hashchange', () => { if (routeName() !== 'chat') chatPull(); });   // チャットの画面は、開いたときに viewChat の after で読む
-  // 書きかえたら、新しい印で送る（同じ文の送り直しだけを1件にまとめる）
-  document.addEventListener('input', e => { if (e.target.id === 'chat-text') { chatRid = ''; chatInputFit(); } });
-  // 通知を押したとき、開いている画面へ（sw.js が送る）
+  // チャットの画面：CHAT.peek なら peekEvery ごとに変わったかを聞く（変わったときだけ読む）。念のため1分ごとに読む。peek を使わないあいだは every ごとに読む
+  if (CHAT_PEEK) {
+    setInterval(() => { if (routeName() === 'chat') chatCheck(); }, CHAT.peekEvery);
+    setInterval(() => { if (routeName() === 'chat') chatPull(); }, 60000);
+  } else {
+    setInterval(() => { if (routeName() === 'chat') chatPull(); }, CHAT.every);
+  }
+  document.addEventListener('visibilitychange', () => chatCheck(routeName() === 'chat'));
+  window.addEventListener('hashchange', () => { if (routeName() !== 'chat') chatCheck(); });   // チャットの画面は、開いたときに viewChat の after で読む
+  document.addEventListener('input', e => { if (e.target.id === 'chat-text') chatInputFit(); });
+  // sw.js から：push が届いた（kind: 'chat'）→ すぐ読む。通知を押した（kind: 'open'）→ チャットの画面へ
   navigator.serviceWorker?.addEventListener('message', e => {
     const d = e.data;
-    if (d && d.type === 'baguru-app' && d.kind === 'open' && d.hash === '#chat') {
+    if (!d || d.type !== 'baguru-app') return;
+    if (d.kind === 'chat') chatPull(true);
+    if (d.kind === 'open' && d.hash === '#chat') {
       if (location.hash === '#chat') chatPull(true); else location.hash = '#chat';
     }
   });
-  setTimeout(() => chatPull(true), 1500);   // 開いたとき（ほかの読み込みのあとで）
+  setTimeout(() => chatCheck(true), 1500);   // 開いたとき（ほかの読み込みのあとで）
 }

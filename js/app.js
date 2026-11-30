@@ -2046,7 +2046,9 @@ const ACTIONS = {
   recruitEntry: () => $('#r-entry')?.scrollIntoView({ block: 'start', behavior: 'smooth' }),   // 採用情報の「応募する」（下のフォームへ）
   recruitSend: (a, el) => sendRecruit(el),
   surveySend: (a, el) => sendSurvey(el),   // アンケートの「この内容で送る」
-  chatSend: (a, el) => chatSend(el),       // お店とのチャット（js/chat.js）
+  chatSend: () => chatSend(),              // お店とのチャット（js/chat.js）
+  chatRetry: a => chatRetry(a),            // 送れなかった吹き出しの「もう一度」
+  chatDrop: a => chatDrop(a),
   chatPushOn: (a, el) => chatPushOn(el),
   chatPushOff: (a, el) => chatPushOff(el),
   memberDelete: () => openDeleteMember(),
@@ -2073,7 +2075,7 @@ const ACTIONS = {
 };
 
 // バグるマネージの「アプリで見る」の中では、注文・スタンプ・特典・登録など、動かすと本物に残るものは止める（js/content.js の PREVIEW）
-const PREVIEW_STOP = new Set(['submit', 'request', 'cancel', 'stamp', 'lineMove', 'coupon', 'register', 'reset', 'install-guide', 'memberCode', 'memberTake', 'memberBack', 'memberDelete', 'recruitSend', 'surveySend', 'chatSend', 'chatPushOn', 'chatPushOff']);
+const PREVIEW_STOP = new Set(['submit', 'request', 'cancel', 'stamp', 'lineMove', 'coupon', 'register', 'reset', 'install-guide', 'memberCode', 'memberTake', 'memberBack', 'memberDelete', 'recruitSend', 'surveySend', 'chatSend', 'chatRetry', 'chatDrop', 'chatPushOn', 'chatPushOff']);
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
