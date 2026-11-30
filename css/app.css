@@ -1490,3 +1490,37 @@ body.joining .tabs, body.joining #cartBtn, body.joining #meBtn, body.joining .ca
   .sv-row { display: grid; grid-template-columns: 11em 1fr; align-items: center; gap: 10px; }
   .sv-item { margin: 0; }
 }
+
+/* ---- お店とのチャット（#chat。2026-11-30 ko-dai さんの指示「アプリ内に作る」。js/chat.js。決めごとは チャットの決めごと.md） ---- */
+.chat-card b em { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--ember); color: #fff; font-size: 11px; font-style: normal; font-weight: 700; vertical-align: 2px; }
+.chat-card.is-new { border-color: var(--ember); background: linear-gradient(160deg, var(--ember-soft), var(--paper) 70%); }
+.chat-card span { flex: 1; min-width: 0; }
+.me-btn { position: relative; }
+.me-btn.has-new::after { content: ""; position: absolute; top: 6px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--flame); box-shadow: 0 0 0 2px var(--coal); }
+.chat-head { display: flex; align-items: center; gap: 12px; margin: 12px 0 0; padding: 14px 16px; border-radius: var(--r); background: var(--coal); color: #fff; }
+.chat-head svg { flex: none; width: 40px; height: 40px; padding: 8px; border-radius: 12px; color: var(--flame); background: rgba(255, 255, 255, .08); }
+.chat-head b { display: block; font-size: 17px; font-weight: 900; }
+.chat-head small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.6; color: rgba(255, 255, 255, .82); }
+.chat-log { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; }
+.chat-empty { padding: 22px 16px; border: 1.5px dashed var(--line); border-radius: var(--r); text-align: center; color: var(--sub); }
+.chat-empty svg { width: 34px; height: 34px; color: var(--ember); }
+.chat-empty p { margin: 6px 0 0; font-size: 14px; line-height: 1.7; }
+.chat-day { margin: 6px 0 0; text-align: center; }
+.chat-day span { display: inline-block; padding: 2px 12px; border-radius: 999px; background: #f1ebe4; color: var(--sub); font-size: 12px; font-weight: 700; }
+.chat-msg { max-width: 82%; }
+.chat-msg p { margin: 0; padding: 10px 13px; border-radius: 16px; font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; white-space: normal; }
+.chat-msg time { display: block; margin-top: 3px; font-size: 11px; color: var(--sub); }
+.chat-msg.is-mine { align-self: flex-end; text-align: right; }
+.chat-msg.is-mine p { text-align: left; background: var(--ember); color: #fff; border-bottom-right-radius: 5px; }
+.chat-msg.is-shop { align-self: flex-start; }
+.chat-msg.is-shop p { background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 5px; }
+.chat-who { display: block; margin: 0 0 3px 4px; font-size: 11.5px; font-weight: 700; color: var(--ember); }
+.chat-push { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin: 0 0 14px; padding: 12px 14px; border-radius: var(--r); background: var(--paper); border: 1.5px solid var(--flame); }
+.chat-push p { flex: 1; min-width: 0; margin: 0; }
+.chat-push b { display: block; font-size: 14px; }
+.chat-push small { display: block; margin-top: 2px; font-size: 12px; color: var(--sub); line-height: 1.5; }
+.chat-push .btn { width: 100%; }
+.chat-push-on { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.chat-push-on svg { width: 18px; height: 18px; color: var(--green); }
+.chat-push-on .mini { margin-left: auto; }
+.chat-form .field { margin-bottom: 8px; }

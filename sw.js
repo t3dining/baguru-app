@@ -2,7 +2,7 @@
  *  サービスワーカー（2026-11-02 ko-dai さんの報告：Android でホーム画面に追加すると、アイコンに Chrome のマークが付く）
  *  Chrome は、fetch を受けるサービスワーカーがないと「インストールしますか」（beforeinstallprompt）を出さない。
  *  出ないと、メニューからの追加がショートカット（Chrome のマーク付き）になりやすい。js/install.js で登録する。
- *  ★何も保存しない（いつも新しいファイルを読む。公開した直しがすぐ届くように）。
+ *  ★何も保存しない（いつも新しいファイルを読む。公開した直しがすぐ届くように）。下に、お店とのチャットの通知（push）を受ける所がある（2026-11-30）。
  *    公式アプリの画面（index.html・takeout.html）を開くときだけ受けて、電波がないときに一言出す。
  *    同じ場所に公開している Order受付 などの画面や、受け口・写真の読み込みには手を出さない
  * ===================================================================== */
@@ -22,4 +22,37 @@ self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.mode !== 'navigate' || !PAGES.includes(new URL(r.url).pathname)) return;
   e.respondWith(fetch(r).catch(() => new Response(OFFLINE, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
+});
+
+/* ---- お店とのチャットの通知（2026-11-30。決めごとは ../チャットの決めごと.md。js/chat.js が登録する） ----
+ *  ・受け口が送る push を受けて、通知を出す。中身は暗号を解いた JSON { title, body, tag, at }（受け口が作る）
+ *  ・★iPhone（Safari）は、push を受けたら必ず通知を出す決まり。中身が読めないときも「お店から返事が届きました」を出す
+ *  ・押したら公式アプリの「お店とチャット」（#chat）を開く。開いている画面があれば、そこへ移って { type: 'baguru-app', kind: 'open', hash: '#chat' } を送る
+ *    （開く先は、いつもこのアプリの中だけ。push の中身のアドレスは使わない）
+ *  ・この下も何も保存しない */
+const CHAT_URL = new URL('index.html#chat', self.registration.scope).href;
+const CHAT_ICON = new URL('img/icon-192.png', self.registration.scope).href;
+const pushText = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = {}; }   // 読めなくても、下で通知は出す
+  if (!d || typeof d !== 'object') d = {};
+  const title = pushText(d.title, 80) || 'バグる：お店から返事が届きました';
+  const body = pushText(d.body, 200) || 'アプリを開いて、お店とのチャットをご覧ください';
+  const opts = { body, icon: CHAT_ICON, badge: CHAT_ICON, tag: pushText(d.tag, 60) || 'chat', renotify: true, data: { url: CHAT_URL } };
+  if (typeof d.at === 'number' && isFinite(d.at)) opts.timestamp = d.at;
+  e.waitUntil(self.registration.showNotification(title, opts));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const app = list.find(c => { try { const p = new URL(c.url).pathname; return p === BASE || p === BASE + 'index.html'; } catch (x) { return false; } });
+    if (app) {
+      app.postMessage({ type: 'baguru-app', kind: 'open', hash: '#chat' });
+      return app.focus();
+    }
+    return self.clients.openWindow(CHAT_URL);
+  }));
 });

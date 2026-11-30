@@ -77,9 +77,10 @@ const ROUTES = {
   home: viewHome, menu: viewMenu, cart: viewCart, checkout: viewCheckout, request: viewRequest,
   order: viewOrder, stamp: viewStamp, shop: viewShop, me: viewMe, reserve: viewReserve, privacy: viewPrivacy, join: viewJoin, install: viewInstallGate, test: viewTestGate,
   recruit: viewRecruit, survey: viewSurvey,
+  ...(CHAT_ON ? { chat: viewChat } : {}),   // お店とのチャット（js/chat.js。受け口に口が入るまでは無い）
 };
 // 入力の途中で消えないよう、ほかのタブの書き換えでは描き直さない画面
-const NO_LIVE = ['checkout', 'request', 'me', 'reserve', 'join', 'test', 'recruit', 'survey'];
+const NO_LIVE = ['checkout', 'request', 'me', 'reserve', 'join', 'test', 'recruit', 'survey', 'chat'];
 
 // ★会員登録をしていない人には、登録の画面だけを出す（2026-11-02 ko-dai さんの指示）。アプリのどの画面も、予約も注文も、登録のあと。
 // マネージの「アプリで見る」では止めない。受け口では止めていない（ホームページのネット予約が同じ口を使うため）
@@ -226,6 +227,7 @@ function viewHome() {
       </div>
       <a class="link-card req-card" href="#request">${ICON.truck}<span><b>配達・大量注文の申請</b><small>配達は${TAKEOUT.deliveryFreeMin}食以上で無料（原則${TAKEOUT.deliveryKm}km圏内）・${TAKEOUT.deliveryFreeMin}食未満は要相談。大量注文は${TAKEOUT.bulkMin}食以上。お店が確認してから確定します</small></span><i class="req-go" aria-hidden="true">›</i></a>   <!-- 目立つ形（.req-card。2026-11-06 ko-dai さんの指示「もう少し目立たせて」→ 2026-11-07「お店に電話するの上に」） -->
       ${callBtn()}
+      ${chatCard()}
       <a class="link-card" href="#reserve">${ICON.cal}<span><b>ネット予約（席のご予約）</b><small>空いている日と時間を選んで、リクエストを送れます。お店が確かめて、確定をメールとアプリでお知らせします</small></span></a>
       <a class="link-card" href="#shop">${ICON.pin}<span><b>お店の情報</b><small>住所・アクセス・営業時間・営業日カレンダー・駐車場・お支払い</small></span></a>
       ${recruitCard()}
@@ -1759,6 +1761,7 @@ function viewMe() {
     tab: 'me', title: 'マイページ',
     html: `
       <div class="member"><img src="img/logo.png" alt=""><div><small>会員番号</small><b>${ME.no}</b></div></div>
+      ${chatMeHtml()}
       <h2 class="sec">${ME.registeredAt ? (MEMBER_PLUS ? '会員情報' : 'お名前と電話番号') : '会員登録'}</h2>
       <p class="hint">${ME.registeredAt ? `${MEMBER_PLUS ? '席のご予約やテイクアウトの注文の入力を省けます。' : 'テイクアウトの注文のときに、最初から入ります。'}` : `登録すると、スタンプ${STAMP.welcome.points}ポイントと${esc(couponTitle(STAMP.welcome))}のサービス券をお渡しします。${MEMBER_PLUS ? '席のご予約やテイクアウトの注文の入力も省けます。' : 'テイクアウトの注文のときにも、最初から入ります。'}`}</p>
       ${nameFields('m', ME.name)}
@@ -2042,6 +2045,9 @@ const ACTIONS = {
   recruitEntry: () => $('#r-entry')?.scrollIntoView({ block: 'start', behavior: 'smooth' }),   // 採用情報の「応募する」（下のフォームへ）
   recruitSend: (a, el) => sendRecruit(el),
   surveySend: (a, el) => sendSurvey(el),   // アンケートの「この内容で送る」
+  chatSend: (a, el) => chatSend(el),       // お店とのチャット（js/chat.js）
+  chatPushOn: (a, el) => chatPushOn(el),
+  chatPushOff: (a, el) => chatPushOff(el),
   memberDelete: () => openDeleteMember(),
   testMake: (_, el) => makeTestFrom(el),
   testReset: () => openTestReset(),
@@ -2066,7 +2072,7 @@ const ACTIONS = {
 };
 
 // バグるマネージの「アプリで見る」の中では、注文・スタンプ・特典・登録など、動かすと本物に残るものは止める（js/content.js の PREVIEW）
-const PREVIEW_STOP = new Set(['submit', 'request', 'cancel', 'stamp', 'lineMove', 'coupon', 'register', 'reset', 'install-guide', 'memberCode', 'memberTake', 'memberBack', 'memberDelete', 'recruitSend', 'surveySend']);
+const PREVIEW_STOP = new Set(['submit', 'request', 'cancel', 'stamp', 'lineMove', 'coupon', 'register', 'reset', 'install-guide', 'memberCode', 'memberTake', 'memberBack', 'memberDelete', 'recruitSend', 'surveySend', 'chatSend', 'chatPushOn', 'chatPushOff']);
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
@@ -2462,3 +2468,6 @@ if (PAGE_VER && !PREVIEW) {
   document.addEventListener('visibilitychange', checkVersion);
   window.addEventListener('pageshow', e => { if (e.persisted) { verAt = 0; checkVersion(); } });
 }
+
+// お店とのチャット（js/chat.js）：読む間隔・印・通知を押したとき
+chatStart();

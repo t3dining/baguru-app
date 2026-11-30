@@ -425,14 +425,17 @@ function textEl(el) {
   runMark(el);   // 子の字のかたまりより先に（TreeWalker は箱を先に見る）
   if (TEXT_EDIT) edMarkEl(el);
 }
-/** root の中の字を置きかえる。入力欄の中（お客様が書いた字）と、スクリプトには触らない */
+/** root の中の字を置きかえる。入力欄の中（お客様が書いた字）と、スクリプトには触らない。
+ *  data-raw の付いた箱の中（お客さまやお店が書いた字。チャットのやりとり。2026-11-30）にも触らない（置きかえも、文節の区切りも入れない） */
+const rawText = n => !!(n.nodeType === 1 ? n : n.parentElement)?.closest?.('[data-raw]');
 function applyTexts(root = document.body) {
   if ((!TEXT_MAP.size && !TEXT_TPL.length && !TEXT_RUN.size && !TEXT_EDIT && !PHRASE) || !root) return;   // マネージの「画面で直す」では、直した文が無くても見る（直せる文に印を付ける）。文節で改行するページも、いつも見る
+  if ((root.nodeType === 1 || root.nodeType === 3) && rawText(root)) return;
   if (root.nodeType === 3) { if (!/^(SCRIPT|STYLE|TEXTAREA)$/.test(root.parentNode?.nodeName || '')) textNode(root); return; }
   if (root.nodeType !== 1) return;
   textEl(root);
   const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-    acceptNode: n => (n.nodeType === 1 && /^(SCRIPT|STYLE|TEXTAREA)$/.test(n.nodeName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    acceptNode: n => (n.nodeType === 1 && (/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.nodeName) || n.hasAttribute('data-raw')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
   });
   for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.nodeType === 3) textNode(n); else textEl(n); }
   document.title = textOf(document.title);
