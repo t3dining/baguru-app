@@ -886,14 +886,19 @@ function keepContact(c) {
 /* 会員情報の項目（スタンプ台帳の決めごと.md の12節）。フリガナ・性別・年代・メールアドレスは必須（メールアドレスは 2026-11-08 から必須。ko-dai さんの指示「会員情報登録にメールアドレスを必須に」）。★性別と年代は、一人ずつではなく集計して使う（バグるマネージの「客層」） */
 const GENDERS = ['男性', '女性', 'その他'], AGES = ['10代', '20代', '30代', '40代', '50代', '60代', '70代以上'];
 const pickHtml = (id, label, list, now) => `<label class="field"><span>${label}</span><select id="${id}"><option value="">選んでください</option>${list.map(x => `<option ${x === now ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
-function extraFields(p) {
+/** フリガナ（セイ・メイ）。会員登録・マイページでは、苗字・名前のすぐ下に置く（2026-12-02 ko-dai さんの指示「会員登録やマイページでフリガナを漢字の名前の下に。
+ *  今は漢字とフリガナの間に電話番号が入っていて変な配置」。前は電話番号の下の extraFields の頭にあった）。読むのは今までどおり readExtra（id は同じ） */
+function memberKanaFields(p) {
   if (!MEMBER_PLUS) return '';
   const [seiKana, meiKana] = twoParts(ME.kana);
   return `<div class="r-names">
         <label class="field"><span>セイ（カタカナ）</span><input id="${p}-sei-kana" autocomplete="off" maxlength="19" value="${esc(seiKana)}" placeholder="例：トヨタ"></label>
         <label class="field"><span>メイ（カタカナ）</span><input id="${p}-mei-kana" autocomplete="off" maxlength="19" value="${esc(meiKana)}" placeholder="例：タロウ"></label>
-      </div>
-      <div class="r-names">${pickHtml(`${p}-gender`, '性別', GENDERS, ME.gender)}${pickHtml(`${p}-age`, '年代', AGES, ME.age)}</div>
+      </div>`;
+}
+function extraFields(p) {
+  if (!MEMBER_PLUS) return '';
+  return `<div class="r-names">${pickHtml(`${p}-gender`, '性別', GENDERS, ME.gender)}${pickHtml(`${p}-age`, '年代', AGES, ME.age)}</div>
       <label class="field"><span>メールアドレス（ご予約・ご注文のお知らせをお送りします）</span><input id="${p}-email" type="email" inputmode="email" autocomplete="email" maxlength="120" value="${esc(ME.email || '')}"></label>
       <p class="hint">登録した電話番号とメールアドレスで、席のご予約とテイクアウトの注文の入力を省けます。性別と年代は、一人ずつではなく集計して、お店のサービスを考える参考にします。</p>
       ${privacyLink('登録すると、次の内容に同意したことになります：')}`;
@@ -1305,6 +1310,7 @@ function welcomeBox() {
       <div class="w-head">${ICON.gift}<div><b>初めての方へ</b><small>会員登録で <em>${STAMP.welcome.points}ポイント</em> ＋ <em>${esc(couponTitle(STAMP.welcome))}</em> をサービス</small></div></div>
       <p>${MEMBER_PLUS ? '会員情報' : 'お名前と電話番号'}を登録すると、すぐにもらえます。今日お店のQRも読むと、合わせて${STAMP.welcome.points + STAMP.perDay}ポイントになります。</p>
       ${nameFields('w', ME.name)}
+      ${memberKanaFields('w')}
       <label class="field"><span>電話番号</span><input id="w-tel" type="tel" inputmode="tel" autocomplete="tel" value="${esc(ME.tel)}" placeholder="例：090-1234-5678"></label>
       ${extraFields('w')}
       <button class="btn btn-main btn-block" data-act="register" data-arg="w">登録して${STAMP.welcome.points}ポイントもらう</button>
@@ -1783,6 +1789,7 @@ function viewMe() {
       <h2 class="sec">${ME.registeredAt ? (MEMBER_PLUS ? '会員情報' : 'お名前と電話番号') : '会員登録'}</h2>
       <p class="hint">${ME.registeredAt ? `${MEMBER_PLUS ? '席のご予約やテイクアウトの注文の入力を省けます。' : 'テイクアウトの注文のときに、最初から入ります。'}` : `登録すると、スタンプ${STAMP.welcome.points}ポイントと${esc(couponTitle(STAMP.welcome))}のサービス券をお渡しします。${MEMBER_PLUS ? '席のご予約やテイクアウトの注文の入力も省けます。' : 'テイクアウトの注文のときにも、最初から入ります。'}`}</p>
       ${nameFields('m', ME.name)}
+      ${memberKanaFields('m')}
       <label class="field"><span>電話番号</span><input id="m-tel" type="tel" inputmode="tel" autocomplete="tel" value="${esc(ME.tel)}"></label>
       ${extraFields('m')}
       <button class="btn ${ME.registeredAt ? 'btn-sub' : 'btn-main'}" data-act="register" data-arg="m">${ME.registeredAt ? '保存する' : `登録して${STAMP.welcome.points}ポイントもらう`}</button>
